@@ -1,0 +1,132 @@
+# Design Tokens
+
+Source: Figma file `B0NxWF7EMbXefskx9MrXlY`, variables returned by `get_variable_defs` on frame `3:281`,
+palette confirmed on `PAGE 02 — Design System` frame `3:39`. Values are normative — do not round or "improve" them.
+
+## Color — semantic (dark, default theme)
+
+| Token | Hex | Figma source | Usage |
+|---|---|---|---|
+| `--color-background` | `#11141C` | `Background` | App canvas behind the main workspace |
+| `--color-sidebar` | `#151925` | `Sidebar` | Sidebar surface |
+| `--color-surface` | `#1B202B` | `Surface` | Cards, panels, table rows |
+| `--color-elevated` | `#232A38` | `Elevated` | Secondary buttons, menus, hovered cards |
+| `--color-border` | `#303747` | `Border` | 1px separators, input borders, card outlines |
+| `--color-primary` | `#7967F8` | `Primary` | Primary actions, active nav, progress fill |
+| `--color-primary-hover` | `#9385FF` | `Hover` | Primary hover state |
+| `--color-selection` | `#2A2545` | `Selection` | Active nav row background, selected list row |
+| `--color-text` | `#F5F6FA` | `Text` | Primary text and icon strokes |
+| `--color-text-secondary` | `#9DA5B5` | `Secondary` | Labels, metadata, inactive icons |
+| `--color-success` | `#36C991` | `Success` | Completed badge, positive confirmations |
+| `--color-warning` | `#F4B860` | `Warning` | Paused / estimate / caution |
+| `--color-error` | `#F16C75` | `Error` + `Danger` button | Failed badge, destructive actions |
+
+Observed one-off pairs in design context (`#29394A`, `#2B2947`, `#33433D`) appear to be badge/status tints.
+Before implementation, confirm their names via `get_variable_defs` on the Badge component (`3:101`); until then they
+are **not** tokens and must not be hardcoded without a recorded decision.
+
+**Light theme:** frames exist (`3:5331` "1280×800 · macOS · Light", `3:9844` "Overview light", `3:13044` "Settings light")
+but **no light-mode variables were exposed**. This is a documented gap — see `FIGMA_AUDIT.md` → Gaps. MVP ships dark
+only; the theme toggle is present but light mode is gated until tokens are defined.
+
+## Typography
+
+Family: **Inter** throughout (`Inter:Regular`, `Inter:Medium`, `Inter:Semi_Bold`, `Inter:Bold`).
+Line height: `1.5` on body/label text; display sizes use tighter leading in the design-context output.
+
+Measured size occurrences across the Overview frame and the component library:
+
+| Size | Observed use | Suggested token |
+|---|---|---|
+| 40px | Library scale display (design system board) | `--text-display` |
+| 30px | Page headline (Welcome / analyzer intro) | `--text-h1` |
+| 28px | Board section titles | `--text-h2` |
+| 20px | Section headings | `--text-h3` |
+| 19px | Card title variant | `--text-h4` |
+| 18px | Card/row titles | `--text-title` |
+| 16px | Emphasized body | `--text-body-lg` |
+| 14px | Body default | `--text-body` |
+| 13px | Buttons, nav labels, dense rows | `--text-label` |
+| 12px | Metadata, badges, captions | `--text-caption` |
+| 11px | Table headers, overlines | `--text-overline` |
+| 10px | Micro labels (design-system annotations) | `--text-micro` |
+
+Weights: 400 (Regular) dominates, 500 (Medium) for labels, 600 (SemiBold) for buttons and headings, 700 (Bold) sparingly.
+
+**To verify at implementation:** the exact size/weight/line-height for Page title (`21px` tall bounds suggests 14px/600),
+nav labels (13px/500), and badge text (11–12px) — measure node `3:344`, `3:292`, `3:102` respectively.
+
+## Spacing
+
+Figma variables expose only `Space/8` and `Space/16`. Observed gaps add the rest of the scale: **4, 8, 12, 16, 24**.
+Use a 4px base grid.
+
+| Token | Value | Use |
+|---|---|---|
+| `--space-1` | 4px | Icon–label gap, badge padding |
+| `--space-2` | 8px | Default element gap (most common in the design) |
+| `--space-3` | 12px | Card inner padding (small) |
+| `--space-4` | 16px | Standard padding, section gaps |
+| `--space-6` | 24px | Page padding, card padding (large) |
+| `--space-8` | 32px | Content inset from header (x=32 measured) |
+
+## Radius
+
+Figma exposes `Radius/8`. Observed larger radius on cards is **12px**.
+
+| Token | Value | Use |
+|---|---|---|
+| `--radius-sm` | 6px | Badges, small chips (verify) |
+| `--radius-md` | 8px | Buttons, inputs, nav rows |
+| `--radius-lg` | 12px | Cards, panels, media tiles |
+| `--radius-full` | 999px | Avatars, pills |
+
+## Elevation
+
+No drop shadows appear in the design-context output for the Overview or the component library — the design uses
+**surface lightness + 1px borders** instead of shadows. Menus/dialogs are the likely exception (`3:4907`, `3:5084`);
+confirm before adding any shadow token. Default position: `--shadow-none` with borders.
+
+## Motion
+
+The component library has a "Typography and motion" section but its values were not extracted in this pass.
+Until documented: durations 120 ms (hover), 180 ms (dialogs), 240 ms (page transitions); easing `cubic-bezier(.2,0,0,1)`.
+Any deviation must be replaced with the real Figma values before Milestone 2 sign-off.
+
+## Iconography
+
+20 outline icons, 24×24 bounding boxes, 1.5–2px stroke, `currentColor`:
+`home, plus, download, history, library, settings, user, folder, search, bell, sun, more, play, pause, check, x, arrow,
+link, music, grid` (+ `warning, refresh, trash, file, chevron, copy, list, shield` used in states).
+Export as SVG from Figma with `stroke` preserved; never redraw.
+
+## Tailwind v4 mapping
+
+```css
+/* src/styles/tokens.css */
+@theme {
+  --color-background: #11141C;
+  --color-sidebar: #151925;
+  --color-surface: #1B202B;
+  --color-elevated: #232A38;
+  --color-border: #303747;
+  --color-primary: #7967F8;
+  --color-primary-hover: #9385FF;
+  --color-selection: #2A2545;
+  --color-text: #F5F6FA;
+  --color-text-secondary: #9DA5B5;
+  --color-success: #36C991;
+  --color-warning: #F4B860;
+  --color-error: #F16C75;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --spacing-1: 4px;  --spacing-2: 8px;  --spacing-3: 12px;
+  --spacing-4: 16px; --spacing-6: 24px; --spacing-8: 32px;
+
+  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px;
+}
+```
+
+Tailwind v4 generates `bg-background`, `text-text-secondary`, `gap-4`, `rounded-lg` from these. A drift check
+(`scripts/verify-tokens.ts`) compares this file against this document in CI.

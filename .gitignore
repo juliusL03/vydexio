@@ -1,0 +1,108 @@
+# Vydexio — .gitignore
+#
+# IMPORTANT: documentation is part of this repository and is intentionally NOT ignored.
+#   docs/**            ← tracked (architecture, page specs, audits)
+#   AGENTS.md          ← tracked
+#   opencode.json      ← tracked (MCP config only; contains no credentials)
+#   README.md          ← tracked
+# Only add entries here for generated, machine-local, or sensitive files.
+
+# ---------------------------------------------------------------------------
+# Node / frontend
+# ---------------------------------------------------------------------------
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+.eslintcache
+coverage/
+
+# ---------------------------------------------------------------------------
+# Tauri / Rust
+# ---------------------------------------------------------------------------
+src-tauri/target/
+src-tauri/gen/schemas/
+# Cargo.lock IS committed for desktop applications (reproducible builds).
+# Do not ignore it.
+
+# Built sidecars and vendored binaries are produced by scripts, never committed.
+src-tauri/binaries/*
+!src-tauri/binaries/.gitkeep
+engine/build/dist/
+engine/build/work/
+
+# ---------------------------------------------------------------------------
+# Python engine
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+.coverage.*
+
+# ---------------------------------------------------------------------------
+# Local app state / databases created while running
+# ---------------------------------------------------------------------------
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/app-data/
+Downloads/
+downloads/
+
+# NOTE: `docs/` is intentionally NOT ignored — the documentation set is a
+# tracked deliverable and the entry point named in AGENTS.md. Do not add it.
+
+# ---------------------------------------------------------------------------
+# Secrets and signing material — never commit
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.cer
+*.crt
+*.mobileprovision
+*.provisionprofile
+*.keystore
+# Tauri updater signing keys live outside the repo; this is a backstop only.
+*.key.pub
+tauri-updater-keys/
+
+# ---------------------------------------------------------------------------
+# Logs and crash output
+# ---------------------------------------------------------------------------
+*.log
+logs/
+crash-reports/
+*.dmp
+
+# ---------------------------------------------------------------------------
+# OS / editor
+# ---------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example

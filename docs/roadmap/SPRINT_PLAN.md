@@ -1,0 +1,434 @@
+# Vydexio — Sprint-by-Sprint Implementation Plan
+
+**Status:** confirmed — capacity 25–30 focused hours/week, 1-week sprints (18 sprints ≈ 18 weeks)
+**Location:** `docs/roadmap/SPRINT_PLAN.md`
+**Projected:** v1.0-rc1 ≈ week of 2027-04-05; mid-April 2027 with the holiday buffer
+**Scope:** Milestones 0–11 from `docs/roadmap/IMPLEMENTATION_ROADMAP.md`, sliced into shippable increments
+**Related:** `docs/DECISIONS.md`, `docs/PROJECT_STATUS.md`, `docs/design/SCREEN_INVENTORY.md`
+
+---
+
+## 1. Assumptions
+
+| Assumption | Value | If different |
+|---|---|---|
+| Team | 1 developer (+ occasional review) | add a parallel track per person |
+| Sprint length | 1 week | part-time (<15 h/wk) → double every sprint to 2 weeks |
+| Focused hours/sprint | 25–30 | below 15 h/wk: expect ~34 weeks, not 18 |
+| Design availability | read-only Figma, no designer in-loop | missing states become sprint blockers |
+| Test discipline | tests written in the same sprint as the code | retro-fitting doubles the hardening sprint |
+| Distribution | personal use, unsigned installers (ADR-011) | sharing the app forces ADR-009/011 to be superseded |
+| Windows build host | GitHub Actions `windows-latest` (ADR-012) | a local VM needs ~50–70 GB, unavailable here |
+
+**Rule:** a sprint that ends with "mostly done" is a failed sprint. Unfinished work goes back to the backlog,
+it does not roll forward invisible.
+
+---
+
+## 1a. Calendar projection
+
+Starting week of 2026-12-07, one sprint per week (Sprint 0 is 2–3 days, not a full week):
+
+| Window | Sprints | Outcome |
+|---|---|---|
+| Dec 2026 | S0–S2 | toolchain green, navigable shell |
+| Jan 2027 | S3–S7 | components, Overview, New Download UX |
+| Feb 2027 | S8–S9 | **real downloads work** (first personally useful build) |
+| Mar 2027 | S10–S13 | history, library, settings, conversion |
+| Apr 2027 | S14–S17 | account/pricing, hardening, installable macOS `.dmg` + Windows `.exe` |
+
+The Dec 21 – Jan 1 holiday period will realistically cost one sprint. Treat **mid-April 2027** as the honest
+target and **early April** as the arithmetic one.
+
+---
+
+## 2. Cadence and ceremonies
+
+| Ceremony | When | Output |
+|---|---|---|
+| Sprint planning | day 1, 30 min | sprint goal, task list from this file, no new scope |
+| Figma inspection | start of any UI sprint | only the frames listed for that sprint |
+| Mid-sprint check | day 3, 10 min | re-scope if the goal is at risk (cut scope, never quality gates) |
+| Demo | last day | runnable build + the sprint's acceptance evidence |
+| Doc update | last day | `PROJECT_STATUS.md`, `CHANGELOG.md`, affected page spec checkboxes |
+| Retro | last day, 10 min | one process change, recorded in `PROJECT_STATUS.md` |
+
+**Every sprint's definition of done:** compiles · tests pass · no console errors · docs updated ·
+acceptance evidence recorded · no `TODO` without a ticket.
+
+---
+
+## 3. Sprint map (18 sprints ≈ 18 weeks at full focus)
+
+| Sprint | Goal | Milestone | Ships |
+|---|---|---|---|
+| 0 | Environment + decisions | M0 | green toolchain |
+| 1 | Tauri + React foundation, tokens | M1 | app window |
+| 2 | App shell + navigation | M1 | navigable shell |
+| 3 | UI primitives | M2 | buttons/inputs/badges |
+| 4 | Overlays and feedback | M2 | dialogs/toasts/menus |
+| 5 | Data-display components | M2 | cards/rows/tables |
+| 6 | Overview page | M3 | first real screen |
+| 7 | New Download UI (fixtures) | M4 | full analysis UX |
+| 8 | Python engine v1 | M5 | real downloads |
+| 9 | Queue + persistence | M6 | multi-download control |
+| 10 | History | M7 | audit trail |
+| 11 | Library | M7 | local media browsing |
+| 12 | Settings | M8 | persisted preferences |
+| 13 | FFmpeg + audio conversion | M9 | conversion + thumbnails |
+| 14 | Account + Pricing (static) | M10 | honest commercial surface |
+| 15 | Hardening (a11y, perf, errors) | — | release-grade quality |
+| 16 | macOS packaging | M11 | signed DMG |
+| 17 | Windows + updater + RC | M11 | signed MSI, v1.0-rc1 |
+
+---
+
+## 4. Detailed sprints
+
+### Sprint 0 — Environment and decisions (2–3 days) — **CLOSED 2026-12-09**
+
+**Goal:** nothing can be built until this is true.
+
+- [x] `rustup` + stable toolchain — `rustc 1.100.1` (2026-11-25)
+- [x] Node 24 LTS via `fnm` — `v24.23.0`, pinned per project in `.node-version`
+- [x] Python 3.12 installed alongside 3.14 — `Python 3.12.16`
+- [x] FFmpeg installed for dev — `ffmpeg 9.1`, Homebrew build, `GPL-3.0-or-later` (see ADR-009)
+- [x] **ADR-009 decided** — GPL acceptable because no build is distributed
+- [x] **ADR-011 / ADR-012 recorded** — unsigned artifacts; Windows built in CI
+- [ ] Approve Milestone 1 *(the only open item — a product decision, not an install)*
+
+**Not required — full Xcode.** Command Line Tools already provide the macOS SDK (`MacOSX.sdk`, 26.2), `codesign`,
+`notarytool`, `stapler`, and `hdiutil`. Building, packaging, and even signing work without it. Installing Xcode
+would have cost 15–40 GB against 24 GiB free.
+
+**Exit:** `scripts/setup-dev.sh` reports all green. ✅
+**Risk (residual):** Rust `target/` grows to 5–10 GB on a 24 GiB-free disk — run `cargo clean` between milestones and
+keep release builds in CI.
+
+---
+
+### Sprint 1 — Foundation (M1)
+
+**Goal:** a window that renders our tokens and nothing else.
+
+- [ ] Scaffold Tauri 2 + React 19 + TS (strict) + Vite 7
+- [ ] Tailwind v4 via `@tailwindcss/vite`; `src/styles/tokens.css` from `DESIGN_TOKENS.md`
+- [ ] Vitest + RTL + `src/test/setup.ts`; ESLint + Prettier
+- [ ] Path alias `@/*`; folder skeleton per `PROJECT_STRUCTURE.md`
+- [ ] Tauri config: 1440×960 default, min 1024×768, CSP `default-src 'self'`
+- [ ] Capabilities file: core + dialog + store + opener only (no shell)
+- [ ] `AppShell` static two-column grid at 224/72/32
+- [ ] Initial commit; push to a **private GitHub repo** (prerequisite for Windows CI, ADR-012)
+- [ ] CI skeleton: `pnpm lint && pnpm test && cargo test` on `macos-latest`
+
+**Exit:** `pnpm tauri dev` opens a correctly proportioned empty shell; tokens render; `pnpm test` passes; no capability drift.
+**Demo:** window with sidebar/header bands and token swatches in the content area.
+**Risk:** Tauri 2 + Tailwind v4 version coupling — pin both, document in ADR-007 follow-up if needed.
+
+---
+
+### Sprint 2 — App shell and navigation (M1)
+
+**Goal:** the shell is feature-complete and keyboard-correct.
+
+- [ ] `Sidebar`: wordmark (30×30 mark + 88×29 text), WORKSPACE overline, 5 nav + divider + Settings/Account
+- [ ] `NavItem` 192×44, active = `Selection` bg + primary icon/text; roving tabindex
+- [ ] `StorageSummary` (192×103) and `ProfileGuest` (192×56) pinned to the bottom
+- [ ] `WindowHeader`: page title, activity indicator, theme/bell/account 32×32, window controls (macOS vs Windows)
+- [ ] `LocalStatusBar`; `PageContainer` (1216×888, 32 inset, scroll)
+- [ ] Router: 8 routes with placeholder bodies; active nav sync
+- [ ] Responsive: 1440 / 1280 / 1024 rules from `DESIGN_SYSTEM.md §8`
+
+**Exit:** every route reachable; keyboard traversal works; no horizontal scroll at 1024; snapshot tests for shell.
+**Risk:** window controls differ per OS — implement macOS traffic lights first, stub Windows.
+
+---
+
+### Sprint 3 — UI primitives (M2)
+
+**Goal:** the atoms every screen needs.
+
+- [ ] `Icon` with all 20 exported SVGs + the 8 state icons
+- [ ] `Button` 5 variants (Primary/Hover/Secondary/Danger/Disabled) + loading
+- [ ] `Input` 3 states (Default/Focused/Error) with leading icon + trailing slot
+- [ ] `Badge` 6 statuses mapped to `DownloadStatus`
+- [ ] `Switch`, `Select`, `Checkbox`, `Tooltip`, `ProgressBar`
+- [ ] `/dev/components` gallery (dev-only) rendering every variant
+
+**Exit:** gallery matches `3:39` for palette/typography; every component has state tests; no raw hex.
+**Risk:** focus-ring spec is inferred — confirm from `3:95` (Input/Focused) before finishing.
+
+---
+
+### Sprint 4 — Overlays and feedback (M2)
+
+**Goal:** blocking decisions and transient feedback behave correctly.
+
+- [ ] `Dialog` primitive: focus trap, restore, `Esc`, scrim per design
+- [ ] 9 dialogs scaffolded with real copy from their frames (`3:4907` … `3:5031`)
+- [ ] `Toast` system: queue, max 3, 4 s, dismiss, `aria-live`
+- [ ] `FileActionsMenu` (280×234), `DateSortMenu` (280×380), `QueueActionsMenu` (264×268)
+- [ ] `EmptyState` component (used by 3 screens later)
+- [ ] Destructive-action focus defaults to the safe choice
+
+**Exit:** every dialog opens/closes via keyboard; destructive confirm never defaults to the destructive button.
+**Risk:** 9 dialogs is the largest copy-surface; read text verbatim from Figma, don't paraphrase.
+
+---
+
+### Sprint 5 — Data display (M2)
+
+**Goal:** one primitive per shape, no page-local variants.
+
+- [ ] `MediaThumb` (16:9 video, 1:1 audio, placeholder, missing)
+- [ ] `MediaRow` (slot-driven) + `MediaCard`
+- [ ] `Table` (sticky header, sortable columns, cursor paging slots)
+- [ ] `StatCard`; `ViewToggle` (grid/list)
+- [ ] `Skeleton` for table/grid loading
+
+**Exit:** gallery demonstrates History row, Library card, and list row all built from the same two primitives.
+**Demo:** side-by-side of `3:3015` (table) and `3:3367` (grid).
+
+---
+
+### Sprint 6 — Overview (M3)
+
+**Goal:** first real screen, backed by a bootstrap command.
+
+- [ ] `app_bootstrap` command returning settings, entitlement, queue, storage, engine status, firstRun
+- [ ] `QuickDownloadCard` → hands URL to `/new-download` (no inline analysis)
+- [ ] Stats from one aggregate query; recent list via `list_library(limit 6)`
+- [ ] First-run variant per `3:4293`
+- [ ] Engine-unavailable handling (status bar + disabled paste) — documented deviation, no design exists
+
+**Exit:** `docs/pages/01-overview/ACCEPTANCE_CRITERIA.md` fully checked.
+**Risk:** first-run detection — define precisely (history=0 AND library=0) and test both directions.
+
+---
+
+### Sprint 7 — New Download UI (M4)
+
+**Goal:** the whole analysis UX, wired to fixtures. No network.
+
+- [ ] `UrlAnalyzer` + paste + cancel
+- [ ] Six states: idle, analyzing, ready-video, ready-audio, unsupported, unavailable, restricted (+ network error)
+- [ ] `SourceSummary`, `VideoFormatList`, `AudioConversionList`, sticky start footer
+- [ ] Fixture service returning each state deterministically (query param or dev toggle)
+- [ ] `start_download` creates a `waiting` row (engine not required yet)
+
+**Exit:** every designed state reachable and screenshot-comparable; double-click Start creates one job.
+**Risk:** format label density at 1024 — verify early.
+
+---
+
+### Sprint 8 — Python engine v1 (M5)
+
+**Goal:** a real file lands on disk.
+
+- [ ] `vydexio_engine` package: NDJSON loop, handshake token, stderr logging
+- [ ] `probe` via yt-dlp; normalize formats/audio targets; refusal classification
+- [ ] `download` with explicit argv, `.part` file, progress notifications, atomic rename
+- [ ] `cancel` killing the subprocess; partial cleanup
+- [ ] Rust `engine/process.rs`: spawn, 5 s handshake timeout, restart, orphan cleanup
+- [ ] SSRF guard + filename sanitizer + path containment
+- [ ] PyInstaller one-folder spec; per-arch build script
+- [ ] **Windows CI job** builds the engine and a `.exe` (ADR-012) — prove the sidecar packages for Windows now, not at release
+
+**Exit:** direct MP4 downloads correctly; cancel leaves no partial; DRM/auth/geo samples return the right codes; `pytest` green.
+**Risk:** yt-dlp pinning and extractor churn — pin exactly, record the version in `CHANGELOG.md`.
+
+---
+
+### Sprint 9 — Queue (M6)
+
+**Goal:** multiple downloads under control, surviving restart.
+
+- [ ] Job state machine + transition guards in Rust
+- [ ] Semaphore concurrency (1–4), FIFO ordering, persisted queue
+- [ ] Pause/resume with `isResumable` awareness; cancel with confirm; retry
+- [ ] Event coalescing (≤4/s/job) → TanStack Query patching
+- [ ] Clear completed; filters; pause all/resume all
+- [ ] Startup reconciliation: `active`/`pausing` → `interrupted`
+- [ ] Empty queue state (design gap — implement with `EmptyState`, log deviation)
+
+**Exit:** restart mid-download recovers; event storm (10 jobs) loses no final state.
+**Risk:** resume honesty — test against a server without `Accept-Ranges` and show "Restart", not "Resume".
+
+---
+
+### Sprint 10 — History (M7)
+
+**Goal:** durable, searchable record.
+
+- [ ] `history` table writes on completion/failure/cancel/restriction
+- [ ] Cursor pagination + `LIKE` escaping + sort (newest/oldest/largest)
+- [ ] Search, kind filter, outcome filter; `never` vs `no-matches` states
+- [ ] Remove entry / clear history (files untouched, copy says so)
+- [ ] Footer count + Load more
+
+**Exit:** 1 000-row dataset pages without duplicates; history removal leaves files intact.
+**Risk:** search semantics — decide "title + site + filename" now, not later.
+
+---
+
+### Sprint 11 — Library (M7)
+
+**Goal:** index real local files honestly.
+
+- [ ] `library_items` indexing on completion + startup scan
+- [ ] Grid/list, search, kind filter, sort, persisted view
+- [ ] Missing-file detection (`missing_at`) with disabled actions
+- [ ] Trash-based delete with confirm; reveal; open; preview overlay
+- [ ] Footer stats (count, bytes, folder)
+
+**Exit:** deleting a file outside the app marks it missing, not gone; delete uses OS trash on both platforms.
+**Risk:** preview codec support — fall back to "Open in default app" rather than broken playback.
+
+---
+
+### Sprint 12 — Settings (M8)
+
+**Goal:** preferences that actually persist.
+
+- [ ] `tauri-plugin-store` schema + validation + corrupted-store fallback
+- [ ] Processing: concurrency, default video/audio
+- [ ] Storage: folder picker + validation, temp retention, clear temp (bytes freed)
+- [ ] Behavior toggles; About/Legal group
+- [ ] Dirty/save/reset model; `Cmd/Ctrl+S`; revert on server rejection
+- [ ] Inline folder error + reset confirm (both undesigned — implement and log deviation)
+
+**Exit:** every setting survives restart; invalid folder never replaces a working one; changing folder moves nothing.
+**Risk:** folder validation on removed volumes (macOS) / network drives (Windows).
+
+---
+
+### Sprint 13 — FFmpeg and processing (M9)
+
+**Goal:** audio conversion and thumbnails, licencing-safe.
+
+- [ ] Bundle pinned LGPL FFmpeg per target; license notices; provenance note
+- [ ] `convert`: M4A/MP3/Opus/FLAC with explicit argv; bitrate/codec mapping
+- [ ] `thumbnail`: frame extraction for video, cover art for audio
+- [ ] Conversion failure keeps the source; no orphan temp files
+- [ ] Audio target notes surfaced (lossy→lossy)
+
+**Exit:** each codec produces a valid file; missing ffmpeg fails with `E_FFMPEG`, not a crash; notices ship.
+**Risk:** LGPL codec limits — if a target needs a GPL-only encoder, remove it from the UI rather than ship a violation.
+
+---
+
+### Sprint 14 — Account and Pricing (M10) — half sprint
+
+**Goal:** honest commercial surface, zero payment.
+
+- [ ] `get_entitlement` local static value
+- [ ] Account page rows; disabled actions with reasons; assurance block
+- [ ] Pricing page with **verbatim** Figma copy; period toggle; disabled CTAs
+- [ ] Zero-invoke/zero-fetch assertions on the Pricing route
+
+**Exit:** no price invented, no SDK added, "planned" visible above the fold.
+**Risk:** temptation to add a waitlist — that's a network + privacy surface; don't.
+
+---
+
+### Sprint 15 — Hardening
+
+**Goal:** the app stops embarrassing you.
+
+- [ ] a11y pass: focus order, names, `aria-live`, contrast check against `#11141C`
+- [ ] Error-state sweep: engine unavailable, disk full, offline, unwritable folder
+- [ ] Performance: grid at 500 items, queue at 10 jobs, cold start < 1.5 s
+- [ ] `cargo clippy`, `cargo audit`, `pnpm audit`, `pip-audit` clean
+- [ ] Crash/restart rehearsal; log redaction review
+- [ ] Fill every acceptance-criteria verification log
+
+**Exit:** no known P1 defects; refusal matrix verified end to end.
+**Risk:** this sprint is the one people cut. Cutting it means shipping defects to testers.
+
+---
+
+### Sprint 16 — macOS packaging (M11)
+
+**No full Xcode, no certificate.** Command Line Tools supply the SDK, `codesign`, `notarytool`, `stapler`, and
+`hdiutil`. Builds are unsigned and stay on the author's machine (ADR-011).
+
+- [ ] `cargo tauri build --bundles dmg` for `aarch64-apple-darwin`
+- [ ] Sidecar + FFmpeg embedded per triple; verify `externalBin` resolution
+- [ ] DMG layout + app icon + license notices (`licenses/` in the bundle)
+- [ ] Install from the DMG as a second macOS user and run a direct MP4 end to end
+- [ ] Record in `CHANGELOG.md` that the build is unsigned, and why
+
+**Exit:** the `.dmg` installs and runs locally with no Gatekeeper block or signing step.
+**Risk:** opened on a *different* Mac, an unsigned build warns once (right-click → Open). Accepted for personal use.
+
+---
+
+### Sprint 17 — Windows installer and RC (M11)
+
+**Constraint:** Tauri cannot cross-compile to Windows from macOS. The `.exe` is built on a real Windows host —
+GitHub Actions `windows-latest` (ADR-012). No VM, no local disk cost.
+
+- [ ] GitHub Actions workflow: `windows-latest`, Node 24, Rust stable, Python 3.12
+- [ ] PyInstaller sidecar for `x86_64-pc-windows-msvc`; FFmpeg for the same target bundled
+- [ ] `pnpm tauri build --bundles nsis` → `Vydexio_<version>_x64-setup.exe`
+- [ ] Upload the `.exe` as a workflow artifact; document the download step
+- [ ] Sidecar path and `cmd` quoting audit on Windows
+- [ ] Install the `.exe`, run a direct MP4 end to end; uninstall leaves user files intact
+- [ ] `tauri-plugin-updater`: self-generated minisign keys, signed artifacts, N-1 → N test
+- [ ] Tag `v1.0-rc1`; write the release checklist
+
+**Exit:** an installable `.exe` downloads, installs, and runs on Windows; the update path is verified.
+**Risk:** SmartScreen warns once on an unsigned `.exe` ("More info → Run anyway"). Expected under ADR-011.
+
+---
+
+## 5. Critical path and parallelisation
+
+```
+S0 → S1 → S2 → S3 → S4 → S5 → S6 → S7 → S8 → S9 → S10 → S11 → S12 → S13 → S15 → S16 → S17
+                                   └────────────┴──────┴──────┘
+                                   S14 can run any time after S4 (half sprint)
+```
+
+- **Longest lead time: S8** (engine + packaging). If a second person exists, start the engine spike in parallel with S5.
+- **ADR-009 is decided in S0**, so S13 carries no licensing gate.
+- **S17 depends on a Windows runner, not code.** GitHub Actions is set up at S8 and reused at S17 — no VM, no local disk.
+
+---
+
+## 6. Cut lines (if the schedule slips)
+
+| Cut line | Ships | Trade-off |
+|---|---|---|
+| **MVP-S** (through S9) | direct MP4 download, queue, settings basics | no history, no library |
+| **MVP-M** (through S12) | + history, library, full settings | no audio conversion, no pricing page |
+| **MVP-L** (through S15) | + conversion, account/pricing, hardening | no installer |
+| **Ship** (S17) | installable macOS `.dmg` + Windows `.exe` | unsigned (ADR-011) |
+
+Recommended minimum for "real product": **MVP-M**. Audio conversion is the first feature to defer, not history.
+
+---
+
+## 7. Sprint risk register
+
+| Risk | Likely sprint | Mitigation |
+|---|---|---|
+| Tailwind v4 + Tauri version coupling | S1 | pin versions; fall back to v3 only with an ADR |
+| Missing designed states block a page | S6, S9, S11, S12 | implement a documented deviation with `EmptyState`; request design |
+| yt-dlp extractor changes break probe | S8+ | pin version; keep `probe` fallback messaging |
+| Sidecar packaging differs per OS | S8, S17 | build the engine per target in CI from S8 onward |
+| Pause/resume honesty | S9 | test a non-range server explicitly |
+| FFmpeg licensing | S13 | **decided** (ADR-009) — GPL is fine for private builds; revisit only if distributed |
+| Windows cross-compilation | S17 | impossible from macOS — build on GitHub Actions (ADR-012), wired at S8 |
+| Signing certificates | — | not needed: builds are unsigned and private (ADR-011) |
+| Rust `target/` exceeds free disk | all | `cargo clean` between milestones; release builds in CI |
+| Scope creep (accounts, sync, bulk) | all | non-goals in `PRODUCT_OVERVIEW.md` are binding |
+
+---
+
+## 8. Tracking integration
+
+- `docs/PROJECT_STATUS.md`: current sprint, goal, burn-down note, blockers (updated last day of each sprint).
+- `docs/CHANGELOG.md`: one entry per sprint.
+- Page specs: checkboxes in `ACCEPTANCE_CRITERIA.md` get checked **with the verification method**.
+- `docs/DECISIONS.md`: any deviation discovered mid-sprint becomes an ADR the same day.

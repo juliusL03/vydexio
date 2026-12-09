@@ -1,0 +1,131 @@
+# Architecture Decision Records
+
+Format: **ID · Decision · Status · Context · Alternatives · Consequences.**
+Status values: `Proposed`, `Approved`, `Superseded`, `Rejected`.
+
+---
+
+## ADR-001 — Tauri 2 over Electron
+
+**Status:** Approved
+**Context:** Need a small, fast, secure desktop shell for macOS + Windows with a web UI.
+**Decision:** Tauri 2 with Rust core.
+**Alternatives:** Electron (≈100 MB baseline, Node in production, weaker default isolation); Flutter/native (loses web UI reuse).
+**Consequences:** Small bundles and a strong capability/permission model; requires a Rust toolchain and per-OS build machines; WebView differences between macOS (WKWebView) and Windows (WebView2) must be tested explicitly.
+
+---
+
+## ADR-002 — Python engine as a packaged sidecar, JSON-RPC over stdio
+
+**Status:** Approved
+**Context:** The download/format ecosystem is Python-first (`yt-dlp`); the UI is not.
+**Decision:** Python 3.12 packaged with PyInstaller (one-folder), shipped as a Tauri `externalBin`, spawned and supervised by Rust. Protocol: **newline-delimited JSON-RPC 2.0 over stdin/stdout**. No HTTP listener, no open ports.
+**Alternatives rejected:** localhost HTTP server (port conflicts, firewall prompts, new attack surface); embedding Python (fragile ABI, packaging pain); pure-Rust downloader (loses mature format handling).
+**Consequences:** +40–70 MB per platform; per-architecture builds required (no cross-compiling); stdout must be strictly protocol-only (logs go to stderr); Rust owns process lifecycle, restart, and orphan cleanup.
+
+---
+
+## ADR-003 — Rust owns SQLite; Python is stateless
+
+**Status:** Approved
+**Context:** Two processes writing one SQLite file risks `SQLITE_BUSY`, schema drift, and double migrations.
+**Decision:** Only the Rust core opens the database (`rusqlite`, bundled SQLite). Python receives job parameters, streams events, and writes no rows.
+**Alternatives rejected:** Python owns DB (UI reads become indirect and slow); shared DB with WAL (contention, two migration owners).
+**Consequences:** All persistence logic is in one language with one migration path; Python stays unit-testable without a DB; Rust must persist progress events, which is cheap and gives crash-safe history.
+
+---
+
+## ADR-004 — Persist preferences with `tauri-plugin-store`, domain data in SQLite
+
+**Status:** Approved
+**Context:** Settings are small, flat, and need fast synchronous reads at startup.
+**Decision:** Preferences (theme, download folder, concurrency, format defaults) live in a versioned JSON store via `tauri-plugin-store`; downloads/history/library live in SQLite.
+**Alternatives rejected:** Everything in SQLite (more migration overhead for trivial prefs); everything in JSON (no query/filter performance for history and library).
+**Consequences:** Two persistence mechanisms to document; the store must never hold secrets or license tokens.
+
+---
+
+## ADR-005 — Strict capability allowlist; no shell plugin
+
+**Status:** Approved
+**Context:** Desktop apps are a high-value target for path traversal and command injection.
+**Decision:** Tauri capabilities grant only `core:*` essentials plus dialog/fs/opener/store/updater with scoped paths. `shell` plugin is not installed. The frontend cannot spawn processes; only named Rust commands can.
+**Consequences:** Some conveniences require a dedicated command instead of a generic plugin; that is intentional.
+
+---
+
+## ADR-006 — Direct URLs and permitted sources only; engine-level refusal
+
+**Status:** Approved
+**Context:** Legal and platform-policy risk.
+**Decision:** URL scheme allowlist (`http`, `https`), SSRF guard against private/loopback/link-local addresses, and a Python-side refusal list for DRM-protected/authenticated-only content. Failures surface as "permission restricted" / "unsupported", never as silent bypass attempts.
+**Consequences:** Covering every site is explicitly not a goal; unsupported links are a designed outcome, not a bug.
+
+---
+
+## ADR-007 — Tailwind v4 CSS-first tokens generated from Figma variables
+
+**Status:** Approved
+**Context:** Figma defines 13 semantic colors + space/radius tokens.
+**Decision:** Define tokens once in `src/styles/tokens.css` using Tailwind v4 `@theme`, using the exact Figma values. No parallel token system.
+**Consequences:** Token drift is detectable by diffing `DESIGN_TOKENS.md` against `tokens.css`; dark theme is the designed default, light theme is a documented secondary (see `PAGE 03` light frames).
+
+---
+
+## ADR-008 — TanStack Query for server-state, Zustand for ephemeral UI state
+
+**Status:** Approved
+**Context:** Desktop apps mix persisted data with rapid transient UI state (selection, dialogs, filters).
+**Decision:** Tauri command results and download events flow through TanStack Query caches; purely local UI state uses Zustand. No global Redux.
+**Consequences:** One source of truth per concern; event-driven invalidation must be documented (`DATA_FLOW.md`).
+
+---
+
+## ADR-009 — FFmpeg build and licensing scope
+
+**Status:** Approved (2026-12-09)
+**Context:** Remux/convert and audio extraction require FFmpeg. GPL vs LGPL builds carry different distribution
+obligations, but those obligations only attach when a build is **distributed**.
+**Decision:** Use the Homebrew FFmpeg build (verified `GPL-3.0-or-later`, version 9.1) for local development and for
+private, non-distributed builds. Bundled codec use stays within remux (`-c copy`) plus AAC/MP3/Opus/FLAC encoding.
+**Alternatives:** An LGPL build — required only if the app is ever distributed; system FFmpeg — unreliable on Windows.
+**Consequences:** No licensing obligation arises because nothing is published. **If the app is ever distributed, this
+ADR must be superseded:** switch to an LGPL build, ship license texts, and record build provenance. The conversion
+matrix defined in `DATA_FLOW.md` is already LGPL-compatible, so that switch is a build change, not a rewrite.
+
+---
+
+## ADR-011 — Unsigned builds; distribution limited to the author
+
+**Status:** Approved (2026-12-09)
+**Context:** The product is for personal use. Apple notarization requires the $99/year Developer Program; Windows
+Authenticode requires a paid certificate. **Neither requires full Xcode** — Command Line Tools ship `codesign`,
+`notarytool`, `stapler`, `hdiutil`, and the macOS SDK (`MacOSX.sdk` 26.2).
+**Decision:** Ship unsigned artifacts. macOS: `.dmg` from `cargo tauri build --bundles dmg`. Windows: NSIS `.exe`.
+No certificates, no notarization, no Authenticode, no Xcode install.
+**Consequences:** On the author's own Mac there is no prompt (locally built files carry no quarantine flag). Copied to
+another Mac, the app warns once (right-click → Open). Windows shows SmartScreen once ("More info → Run anyway").
+Sharing the app requires superseding this ADR **and** ADR-009.
+
+---
+
+## ADR-012 — Windows installers are built in GitHub Actions, not locally
+
+**Status:** Approved (2026-12-09)
+**Context:** Tauri cannot cross-compile to Windows from macOS: the MSVC linker, the NSIS/WiX bundler, and a Windows
+PyInstaller build all require a Windows host. A Windows VM needs ~50–70 GB; this machine has 24 GiB free.
+**Decision:** Build the Windows `.exe` on GitHub Actions `windows-latest` (Node 24, Rust stable, Python 3.12) and
+upload it as a workflow artifact. The workflow lands at Sprint 8 and is reused for releases.
+**Alternatives rejected:** local Windows VM (no disk), second machine (none available), cross-compilation (unsupported
+by Tauri on every framework).
+**Consequences:** Releases need a network round-trip and a GitHub remote with Actions minutes (private repo: 2 000
+min/month, Windows counts 2×). Local iteration stays macOS-only; Windows behaviour is verified in CI and on install.
+
+---
+
+## ADR-010 — Product scope excludes payments in MVP
+
+**Status:** Approved
+**Context:** Pricing/account screens exist in Figma as concepts.
+**Decision:** Ship `Account & License` as a local guest/entitlement-ready surface and `Pricing` as an informational "coming soon" page. No payment SDK, no network billing calls, no license enforcement in MVP.
+**Consequences:** Pricing screens are documentation-only until a separate milestone is approved.
