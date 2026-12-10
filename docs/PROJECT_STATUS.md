@@ -59,7 +59,7 @@ behaviour exists yet; the activity count and engine copy are presentational unti
 | `pnpm tauri dev` | launched; Vite ready and Rust binary ran |
 | Debug bundle window geometry | `inner_size=2880×1920`, `scale=2.0` → **1440×960 logical**, matching the design frame |
 | Capabilities | `core:default`, `dialog:default`, `store:default`, `opener:default` only — no shell |
-| GitHub Actions `ci` workflow | **green** on `main` (web 27 s, rust 17 s) — run [48480991209](https://github.com/juliusL03/vydexio/actions/runs/48480991209) |
+| GitHub Actions `ci` workflow | **green** on `main` for the Sprint 2 commit (`1be7fd0`); both jobs pass — run [48483954746](https://github.com/juliusL03/vydexio/actions/runs/48483954746) |
 | Remote | `juliusL03/vydexio`, **private**, `main` tracking `origin/main` |
 
 ## Sprint 2 evidence (verified)
@@ -127,6 +127,6 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 1. **Sprint 3 — UI primitives (M2).** `Icon` gallery (all 20 + 8 state icons), `Button` 5 variants, `Input` 3 states,
    `Badge` 6 statuses, switches/selects, progress, and the dev-only `/dev/components` route.
-2. Confirm the GitHub Actions CI run is green on the Sprint 2 commit.
+2. CI is green on the Sprint 2 commit (`1be7fd0`, run `48483954746`). Re-check the next push.
 3. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~20 GiB free.
 4. Before Milestone 2 sign-off, do a human/image-capable pixel pass against the Figma frames (see Known limitations).

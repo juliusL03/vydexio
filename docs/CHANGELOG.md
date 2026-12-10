@@ -38,6 +38,7 @@ No release has shipped yet.
   explicit labels until light tokens and a notification surface exist. Active-download count and engine copy are
   presentational placeholders until `app_bootstrap` (Sprint 6). Vite 8 / TypeScript 6 supersede the plan's pins.
 - No domain behaviour yet; Sprint 3 (UI primitives) is next.
+- GitHub Actions `ci` is green on the Sprint 2 commit (`1be7fd0`, run `48483954746`): both `web` and `rust` jobs pass.
 
 ## [Unreleased] — Sprint 1 closed (2026-12-10)
 
