@@ -131,20 +131,27 @@ mark are templates, replaced when brand assets land.
 
 ---
 
-### Sprint 2 — App shell and navigation (M1)
+### Sprint 2 — App shell and navigation (M1) — **CLOSED 2026-12-10**
 
 **Goal:** the shell is feature-complete and keyboard-correct.
 
-- [ ] `Sidebar`: wordmark (30×30 mark + 88×29 text), WORKSPACE overline, 5 nav + divider + Settings/Account
-- [ ] `NavItem` 192×44, active = `Selection` bg + primary icon/text; roving tabindex
-- [ ] `StorageSummary` (192×103) and `ProfileGuest` (192×56) pinned to the bottom
-- [ ] `WindowHeader`: page title, activity indicator, theme/bell/account 32×32, window controls (macOS vs Windows)
-- [ ] `LocalStatusBar`; `PageContainer` (1216×888, 32 inset, scroll)
-- [ ] Router: 8 routes with placeholder bodies; active nav sync
-- [ ] Responsive: 1440 / 1280 / 1024 rules from `DESIGN_SYSTEM.md §8`
+- [x] `Sidebar`: wordmark (19px/700 + 30×30 Figma mark), WORKSPACE overline, 5 nav + divider + Settings/Account & License
+- [x] `NavItem` 192×44, measured active = `Selection` bg + `Text` label (icon stays `Secondary`); roving tabindex per group
+- [x] `StorageSummary` (192×103) and `ProfileGuest` (192×56) pinned to the bottom
+- [x] `WindowHeader`: 14px/600 title, activity indicator, theme/bell/account 32×32, platform window controls
+- [x] `LocalStatusBar`; `PageContainer` (1216×888, responsive 32/24/16 inset, scroll)
+- [x] Router: 8 routes with placeholder bodies; active nav sync; Figma nav labels ("History", "Account & License")
+- [x] Responsive: 1440 / 1280 / 1024 rules from `DESIGN_SYSTEM.md §8`
 
-**Exit:** every route reachable; keyboard traversal works; no horizontal scroll at 1024; snapshot tests for shell.
-**Risk:** window controls differ per OS — implement macOS traffic lights first, stub Windows.
+**Exit:** ✅ every route reachable; keyboard traversal works (arrows, Home/End, Space); no horizontal scroll at 1024
+by construction (`minmax(0,1fr)` + truncating title); 9/9 tests including the shell snapshot.
+**Evidence:** `pnpm typecheck`, `pnpm lint`, `pnpm test` (9/9), `pnpm build`, `cargo fmt --check`,
+`cargo clippy -D warnings`.
+**Recorded deviations:** active nav keeps the measured `Secondary` icon instead of the catalog's inferred primary icon;
+macOS uses native traffic lights and draws no duplicate header cluster (ADR-013); the theme toggle and notification
+button are disabled with explicit labels until light tokens and notifications exist; active-download count and engine
+copy are presentational placeholders until `app_bootstrap` (Sprint 6).
+**Risk:** window controls differ per OS — resolved by ADR-013 (macOS native, Windows/Linux cluster).
 
 ---
 

@@ -1,0 +1,813 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AppShell > matches the shell snapshot 1`] = `
+<div>
+  <div
+    class="grid h-full grid-cols-[224px_minmax(0,1fr)] overflow-hidden bg-background text-text"
+  >
+    <aside
+      aria-label="Sidebar"
+      class="flex min-h-0 w-56 shrink-0 flex-col gap-2 border-r border-border bg-sidebar p-4"
+    >
+      <div
+        class="flex h-16 w-full items-center gap-[10px] overflow-clip"
+      >
+        <span
+          aria-hidden="true"
+          class="flex size-[30px] shrink-0 items-center justify-center [&>svg]:block"
+        >
+          <svg
+            fill="none"
+            height="22.5"
+            overflow="visible"
+            preserveAspectRatio="none"
+            viewBox="0 0 19.6875 22.5"
+            width="19.6875"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            
+
+            <g
+              id="play-download-symbol"
+            >
+              
+
+              <path
+                clip-rule="evenodd"
+                d="M0 0L19.6875 11.25L0 22.5V0ZM5.625 5.625H8.4375V11.25H11.7188L7.03125 16.1719L2.34375 11.25H5.625V5.625Z"
+                fill="#7967F8"
+                fill-rule="evenodd"
+                id="Vector"
+              />
+              
+
+              <path
+                d="M0 18.75H6.5625L0 22.5V18.75Z"
+                fill="#9385FF"
+                id="Vector_2"
+              />
+              
+
+            </g>
+            
+
+          </svg>
+          
+
+        </span>
+        <span
+          class="text-[19px] leading-[1.5] font-bold text-text"
+        >
+          VYDEXIO
+        </span>
+      </div>
+      <p
+        class="flex h-8 items-start text-[10px] leading-[1.5] font-semibold text-text-secondary"
+      >
+        WORKSPACE
+      </p>
+      <nav
+        aria-label="Primary"
+        class="flex w-full flex-col gap-2"
+      >
+        <a
+          aria-current="page"
+          aria-label="Overview"
+          class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] bg-selection text-text"
+          data-discover="true"
+          href="/"
+          tabindex="0"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M3 10L12 3L21 10V21H15V14H9V21H3V10Z"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="truncate"
+          >
+            Overview
+          </span>
+        </a>
+        <a
+          aria-label="New Download"
+          class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] text-text-secondary hover:bg-elevated hover:text-text"
+          data-discover="true"
+          href="/new-download"
+          tabindex="-1"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M12 5V19M5 12H19"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="truncate"
+          >
+            New Download
+          </span>
+        </a>
+        <a
+          aria-label="Download Queue"
+          class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] text-text-secondary hover:bg-elevated hover:text-text"
+          data-discover="true"
+          href="/queue"
+          tabindex="-1"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M12 3V15M17 10L12 15L7 10M4 16V21H20V16"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="truncate"
+          >
+            Download Queue
+          </span>
+        </a>
+        <a
+          aria-label="History"
+          class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] text-text-secondary hover:bg-elevated hover:text-text"
+          data-discover="true"
+          href="/history"
+          tabindex="-1"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M3 12C2.82928 14.0836 3.38922 16.1616 4.58369 17.8773C5.77816 19.593 7.53264 20.8393 9.54594 21.4024C11.5592 21.9654 13.7057 21.8101 15.617 20.9629C17.5282 20.1158 19.0849 18.6297 20.0198 16.7599C20.9547 14.89 21.2095 12.7531 20.7405 10.7158C20.2715 8.67855 19.1079 6.86812 17.4495 5.59531C15.7911 4.32251 13.7413 3.66674 11.652 3.74059C9.56279 3.81443 7.56442 4.61328 6 6M3 3V9H9M12 7V12L15 14"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="truncate"
+          >
+            History
+          </span>
+        </a>
+        <a
+          aria-label="Media Library"
+          class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] text-text-secondary hover:bg-elevated hover:text-text"
+          data-discover="true"
+          href="/library"
+          tabindex="-1"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M4 4H10V20H4V4ZM14 4H20V20H14V4Z"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="truncate"
+          >
+            Media Library
+          </span>
+        </a>
+      </nav>
+      <div
+        aria-hidden="true"
+        class="h-px w-full bg-border"
+      />
+      <nav
+        aria-label="Secondary"
+        class="flex w-full flex-col gap-2"
+      >
+        <a
+          aria-label="Settings"
+          class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] text-text-secondary hover:bg-elevated hover:text-text"
+          data-discover="true"
+          href="/settings"
+          tabindex="0"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M12 8C10.9391 8 9.92172 8.42143 9.17157 9.17157C8.42143 9.92172 8 10.9391 8 12C8 13.0609 8.42143 14.0783 9.17157 14.8284C9.92172 15.5786 10.9391 16 12 16C13.0609 16 14.0783 15.5786 14.8284 14.8284C15.5786 14.0783 16 13.0609 16 12C16 10.9391 15.5786 9.92172 14.8284 9.17157C14.0783 8.42143 13.0609 8 12 8ZM9 3H15L16 7L20 9V15L16 17L15 21H9L8 17L4 15V9L8 7L9 3Z"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="truncate"
+          >
+            Settings
+          </span>
+        </a>
+        <a
+          aria-label="Account & License"
+          class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] text-text-secondary hover:bg-elevated hover:text-text"
+          data-discover="true"
+          href="/account"
+          tabindex="-1"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M4 21V18C4 15.8783 4.84285 13.8434 6.34315 12.3431C7.84344 10.8429 9.87827 10 12 10C14.1217 10 16.1566 10.8429 17.6569 12.3431C19.1571 13.8434 20 15.8783 20 18V21M12 3C10.9391 3 9.92172 3.42143 9.17157 4.17157C8.42143 4.92172 8 5.93913 8 7C8 8.06087 8.42143 9.07828 9.17157 9.82843C9.92172 10.5786 10.9391 11 12 11C13.0609 11 14.0783 10.5786 14.8284 9.82843C15.5786 9.07828 16 8.06087 16 7C16 5.93913 15.5786 4.92172 14.8284 4.17157C14.0783 3.42143 13.0609 3 12 3Z"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="truncate"
+          >
+            Account & License
+          </span>
+        </a>
+      </nav>
+      <div
+        class="flex min-h-0 flex-1 flex-col justify-end gap-4"
+      >
+        <a
+          aria-label="Storage: 18.4 GB of 256 GB used — open settings"
+          class="flex w-full flex-col gap-2 rounded-lg bg-surface p-4 transition-colors duration-[120ms] hover:bg-elevated"
+          data-discover="true"
+          href="/settings"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-5 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M3 6H10L12 9H21V20H3V6Z"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="text-caption font-medium text-text"
+          >
+            Everything stays local
+          </span>
+          <span
+            class="text-overline font-normal text-text-secondary"
+          >
+            18.4 GB of 256 GB used
+          </span>
+        </a>
+        <a
+          aria-label="Local workspace profile — open Account and License"
+          class="flex h-14 w-full items-center gap-4 rounded-md transition-colors duration-[120ms] hover:bg-elevated"
+          data-discover="true"
+          href="/account"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M4 21V18C4 15.8783 4.84285 13.8434 6.34315 12.3431C7.84344 10.8429 9.87827 10 12 10C14.1217 10 16.1566 10.8429 17.6569 12.3431C19.1571 13.8434 20 15.8783 20 18V21M12 3C10.9391 3 9.92172 3.42143 9.17157 4.17157C8.42143 4.92172 8 5.93913 8 7C8 8.06087 8.42143 9.07828 9.17157 9.82843C9.92172 10.5786 10.9391 11 12 11C13.0609 11 14.0783 10.5786 14.8284 9.82843C15.5786 9.07828 16 8.06087 16 7C16 5.93913 15.5786 4.92172 14.8284 4.17157C14.0783 3.42143 13.0609 3 12 3Z"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="flex min-w-0 flex-col"
+          >
+            <span
+              class="truncate text-caption font-medium text-text"
+            >
+              Local workspace
+            </span>
+            <span
+              class="truncate text-micro font-normal text-text-secondary"
+            >
+              Free · No account needed
+            </span>
+          </span>
+        </a>
+      </div>
+    </aside>
+    <div
+      class="flex min-w-0 flex-col"
+    >
+      <header
+        class="flex h-[72px] shrink-0 items-center gap-4 border-b border-border px-4 xl:px-6 min-[1440px]:px-8"
+      >
+        <h1
+          class="min-w-0 flex-1 truncate text-body font-semibold text-text"
+        >
+          Overview
+        </h1>
+        <p
+          class="flex items-center gap-2 text-caption text-text-secondary max-[1200px]:hidden"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-4 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M12 3V15M17 10L12 15L7 10M4 16V21H20V16"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="whitespace-nowrap"
+          >
+            2 downloads active
+          </span>
+        </p>
+        <button
+          aria-label="Light theme (coming soon)"
+          class="flex size-8 items-center justify-center rounded-md text-text-secondary transition-colors duration-[120ms] hover:bg-elevated hover:text-text disabled:pointer-events-none disabled:opacity-50"
+          disabled=""
+          title="Light theme (coming soon)"
+          type="button"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-[18px]"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M12 2V4M12 20V22M2 12H4M20 12H22M5 5L7 7M17 17L19 19M5 19L7 17M17 7L19 5M12 8C10.9391 8 9.92172 8.42143 9.17157 9.17157C8.42143 9.92172 8 10.9391 8 12C8 13.0609 8.42143 14.0783 9.17157 14.8284C9.92172 15.5786 10.9391 16 12 16C13.0609 16 14.0783 15.5786 14.8284 14.8284C15.5786 14.0783 16 13.0609 16 12C16 10.9391 15.5786 9.92172 14.8284 9.17157C14.0783 8.42143 13.0609 8 12 8Z"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+        </button>
+        <button
+          aria-label="Notifications (none)"
+          class="flex size-8 items-center justify-center rounded-md text-text-secondary transition-colors duration-[120ms] hover:bg-elevated hover:text-text disabled:pointer-events-none disabled:opacity-50"
+          disabled=""
+          title="Notifications (none)"
+          type="button"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-[18px]"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M10 21H14M5 17H19L17 13V9C17 7.67392 16.4732 6.40215 15.5355 5.46447C14.5979 4.52678 13.3261 4 12 4C10.6739 4 9.40215 4.52678 8.46447 5.46447C7.52678 6.40215 7 7.67392 7 9V13L5 17Z"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+        </button>
+        <button
+          aria-label="Account and License"
+          class="flex size-8 items-center justify-center rounded-md text-text-secondary transition-colors duration-[120ms] hover:bg-elevated hover:text-text disabled:pointer-events-none disabled:opacity-50"
+          title="Account and License"
+          type="button"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-[18px]"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M4 21V18C4 15.8783 4.84285 13.8434 6.34315 12.3431C7.84344 10.8429 9.87827 10 12 10C14.1217 10 16.1566 10.8429 17.6569 12.3431C19.1571 13.8434 20 15.8783 20 18V21M12 3C10.9391 3 9.92172 3.42143 9.17157 4.17157C8.42143 4.92172 8 5.93913 8 7C8 8.06087 8.42143 9.07828 9.17157 9.82843C9.92172 10.5786 10.9391 11 12 11C13.0609 11 14.0783 10.5786 14.8284 9.82843C15.5786 9.07828 16 8.06087 16 7C16 5.93913 15.5786 4.92172 14.8284 4.17157C14.0783 3.42143 13.0609 3 12 3Z"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+        </button>
+        <div
+          aria-label="Window controls"
+          class="flex h-6 w-[63px]"
+          role="group"
+        >
+          <button
+            aria-label="Minimize"
+            class="flex h-6 flex-1 items-center justify-center text-[16px] leading-none text-text-secondary transition-colors duration-[120ms] hover:bg-elevated hover:text-text"
+            title="Minimize"
+            type="button"
+          >
+            <span
+              aria-hidden="true"
+            >
+              −
+            </span>
+          </button>
+          <button
+            aria-label="Maximize"
+            class="flex h-6 flex-1 items-center justify-center text-[16px] leading-none text-text-secondary transition-colors duration-[120ms] hover:bg-elevated hover:text-text"
+            title="Maximize"
+            type="button"
+          >
+            <span
+              aria-hidden="true"
+            >
+              □
+            </span>
+          </button>
+          <button
+            aria-label="Close"
+            class="flex h-6 flex-1 items-center justify-center text-[16px] leading-none text-text-secondary transition-colors duration-[120ms] hover:bg-error hover:text-white"
+            title="Close"
+            type="button"
+          >
+            <span
+              aria-hidden="true"
+            >
+              ×
+            </span>
+          </button>
+        </div>
+      </header>
+      <main
+        class="min-h-0 flex-1 overflow-y-auto"
+      >
+        <div
+          class="flex min-h-full flex-col gap-6 px-4 pt-4 pb-8 xl:px-6 xl:pt-6 min-[1440px]:px-8 min-[1440px]:pt-8"
+        >
+          <div
+            class="flex h-6 items-start gap-4 text-[10px] leading-[1.5]"
+          >
+            <span
+              class="shrink-0 font-semibold text-text-secondary"
+            >
+              LOCAL WORKSPACE
+            </span>
+            <span
+              class="min-w-0 flex-1 text-right font-normal text-success"
+            >
+              Engine ready  •  Direct media supported
+            </span>
+          </div>
+          <p>
+            Route content
+          </p>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+`;

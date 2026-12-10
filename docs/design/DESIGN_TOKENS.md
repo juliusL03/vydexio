@@ -53,8 +53,10 @@ Measured size occurrences across the Overview frame and the component library:
 
 Weights: 400 (Regular) dominates, 500 (Medium) for labels, 600 (SemiBold) for buttons and headings, 700 (Bold) sparingly.
 
-**To verify at implementation:** the exact size/weight/line-height for Page title (`21px` tall bounds suggests 14px/600),
-nav labels (13px/500), and badge text (11–12px) — measure node `3:344`, `3:292`, `3:102` respectively.
+**Verified at implementation (Sprint 2):** Page title is 14px/600 (`3:344`); nav labels are 14px/500 (`3:292`);
+the wordmark is 19px/700 (`3:289`); the WORKSPACE overline is 10px/600 (`3:291`); storage summary title 12px/500 and
+meta 11px/400 (`3:333`/`3:334`); guest profile 12px/500 + 10px/400 (`3:340`/`3:341`); status bar 10px/600 + 10px/400
+(`3:366`/`3:367`). The 13px token is unused by the shell; button and badge text sizes are measured in Sprint 3.
 
 ## Spacing
 

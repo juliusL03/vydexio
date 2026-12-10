@@ -1,63 +1,31 @@
-import { NavLink } from "react-router-dom";
-import { primaryNav, secondaryNav, type NavItem } from "./navigation";
+import { NavGroup } from "./NavGroup";
+import { ProfileGuest } from "./ProfileGuest";
+import { StorageSummary } from "./StorageSummary";
+import { Wordmark } from "./Wordmark";
+import { primaryNav, secondaryNav } from "./navigation";
 
-function NavRow({ item }: { readonly item: NavItem }) {
-  return (
-    <NavLink
-      to={item.to}
-      end={item.end ?? false}
-      className={({ isActive }) =>
-        [
-          "flex h-11 items-center rounded-md px-3 text-label font-medium transition-colors duration-[120ms]",
-          isActive
-            ? "bg-selection text-text"
-            : "text-text-secondary hover:bg-elevated hover:text-text",
-        ].join(" ")
-      }
-    >
-      {item.label}
-    </NavLink>
-  );
-}
-
+/** Fixed 224px rail (`3:282`): wordmark, nav groups, then the local panel at the bottom. */
 export function Sidebar() {
   return (
-    <aside aria-label="Sidebar" className="flex min-h-0 flex-col border-r border-border bg-sidebar">
-      {/* Wordmark block: x16 y16, 192×64 (DESIGN_SYSTEM §1). */}
-      <div className="mx-4 mt-4 flex h-16 items-center gap-[10px]">
-        <span
-          aria-hidden="true"
-          className="flex size-[30px] items-center justify-center rounded-md bg-primary text-title font-bold text-white"
-        >
-          V
-        </span>
-        <span className="text-title font-semibold tracking-tight">Vydexio</span>
-      </div>
+    <aside
+      aria-label="Sidebar"
+      className="flex min-h-0 w-56 shrink-0 flex-col gap-2 border-r border-border bg-sidebar p-4"
+    >
+      <Wordmark />
 
-      <p className="mx-4 flex h-8 items-center text-overline font-medium tracking-[0.14em] text-text-secondary uppercase">
-        Workspace
+      <p className="flex h-8 items-start text-[10px] leading-[1.5] font-semibold text-text-secondary">
+        WORKSPACE
       </p>
 
-      <nav aria-label="Primary" className="mx-4 mt-2 flex flex-col gap-2">
-        {primaryNav.map((item) => (
-          <NavRow key={item.to} item={item} />
-        ))}
-      </nav>
+      <NavGroup items={primaryNav} label="Primary" />
 
-      <div aria-hidden="true" className="mx-4 my-4 h-px bg-border" />
+      <div aria-hidden="true" className="h-px w-full bg-border" />
 
-      <nav aria-label="Secondary" className="mx-4 flex flex-col gap-2">
-        {secondaryNav.map((item) => (
-          <NavRow key={item.to} item={item} />
-        ))}
-      </nav>
+      <NavGroup items={secondaryNav} label="Secondary" />
 
-      {/* Local workspace panel, pinned to the bottom (y501 → 944). */}
-      <div className="mt-auto p-4">
-        <div className="rounded-lg border border-border bg-surface p-3">
-          <p className="text-caption font-medium text-text">Local workspace</p>
-          <p className="mt-1 text-caption text-text-secondary">Engine not connected</p>
-        </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-end gap-4">
+        <StorageSummary />
+        <ProfileGuest />
       </div>
     </aside>
   );

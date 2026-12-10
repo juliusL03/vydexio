@@ -105,6 +105,8 @@ Only three sizes are designed:
 
 Rules to implement: sidebar stays 224px; header right-cluster collapses the activity indicator below 1200px; content
 inset reduces 32 → 24 → 16; grid columns 4 → 3 → 2. Minimum window 1024×768; below that, scroll rather than reflow.
+macOS keeps its native traffic lights and renders no duplicate header cluster; Windows/Linux draw the 63×24 caption
+cluster from `3:362` (ADR-013).
 
 **Gap:** the 1024 compact frame is Windows-titled but there is no documented macOS compact variant; treat 1024 as a
 platform-neutral minimum and verify with `3:5514`.

@@ -24,15 +24,15 @@ decision record. `Badge` maps 1:1 to `DownloadStatus`; never pass raw colors.
 | `AppShell` | `3:342` (per screen) | Two-column layout: fixed `Sidebar` + `MainWorkspace`, content scroll container |
 | `Sidebar` | `3:282` | Hosts wordmark, nav groups, divider, local workspace panel |
 | `Wordmark` | `3:283` | Mark 30×30 + "VYDEXIO" text 88×29 |
-| `NavItem` | `3:292` etc. (`instance`) | 192×44 row, icon+label, active = `Selection` bg + primary icon/text |
-| `NavGroup` | — | Grouping + "WORKSPACE" overline; handles divider before Settings |
-| `StorageSummary` | `3:329` (192×103) | Used/total bar + sizes + download-folder shortcut |
-| `ProfileGuest` | `3:335` (192×56) | Local/guest identity, plan badge, opens Account |
+| `NavItem` | `3:292` etc. (`instance`) | 192×44 row, icon+label. Measured active: `Selection` bg + `Text` label; the icon stays `Secondary` |
+| `NavGroup` | — | Grouping + "WORKSPACE" overline; handles divider before Settings; roving tabindex per group |
+| `StorageSummary` | `3:329` (192×103) | Folder icon + "Everything stays local" + used/total text; opens Settings |
+| `ProfileGuest` | `3:335` (192×56) | Local identity: 12px "Local workspace" + 10px "Free · No account needed"; opens Account |
 | `WindowHeader` | `3:343` | 72px; page title left; activity indicator + theme + notifications + account + window controls right |
-| `PageTitle` | `3:344` | 21px-tall text bounds; one line, truncates with tooltip |
-| `ActivityIndicator` | `3:345` (134×18) | Compact live status: active count / engine state. Never a spinner alone |
-| `IconButton` | `3:350`, `3:354`, `3:358` | 32×32, 8px radius, hover `Elevated` |
-| `WindowControls` | `3:362` (63×24) | macOS traffic lights or Windows caption buttons; platform-conditional |
+| `PageTitle` | `3:344` | 14px/600, 21px line box; one line, truncates |
+| `ActivityIndicator` | `3:345` (134×18) | Compact live status: 16px icon + 12px active count. Never a spinner alone |
+| `IconButton` | `3:350`, `3:354`, `3:358` | 32×32, 8px radius, 18px icon, hover `Elevated` |
+| `WindowControls` | `3:362` (63×24) | Windows/Linux: designed caption cluster wired to `core:window`. macOS: native traffic lights, no duplicate cluster (ADR-013) |
 | `LocalStatusBar` | `3:365` etc. | One-line workspace/engine/permission status under the header |
 | `PageContainer` | `3:364` | 1216×888, 32px inset, scroll + top padding |
 

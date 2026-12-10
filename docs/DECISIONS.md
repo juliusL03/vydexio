@@ -129,3 +129,24 @@ min/month, Windows counts 2×). Local iteration stays macOS-only; Windows behavi
 **Context:** Pricing/account screens exist in Figma as concepts.
 **Decision:** Ship `Account & License` as a local guest/entitlement-ready surface and `Pricing` as an informational "coming soon" page. No payment SDK, no network billing calls, no license enforcement in MVP.
 **Consequences:** Pricing screens are documentation-only until a separate milestone is approved.
+
+---
+
+## ADR-013 — Native window decorations; platform-conditional header controls
+
+**Status:** Approved (2026-12-10)
+**Context:** Every Figma screen draws a 63×24 Windows-style caption cluster at `x1121` inside the 72px header (`3:362`).
+Sprint 1 kept Tauri's native decorations, which already provide macOS traffic lights and Windows caption buttons. Drawing
+a second cluster on macOS would duplicate the native controls; going frameless would require a custom drag region and
+loses native window behaviours (edge resize, rounded corners) that this app does not otherwise need.
+**Decision:** Keep native decorations. macOS uses the native traffic lights and the header renders nothing in the
+control slot. Windows/Linux render the designed 63×24 caption cluster (`− □ ×`, 16px glyphs) wired to
+`core:window:allow-minimize`, `allow-toggle-maximize`, and `allow-close`. The activity indicator still collapses below
+1200px, as designed.
+**Alternatives rejected:** frameless window with custom chrome (drag/resize/rounded-corner regressions, untestable
+without image review); drawing macOS traffic lights inside the header (duplicate controls); keeping the caption cluster
+on macOS (non-native and misleading).
+**Consequences:** The macOS header is 63px narrower than the mock at the right edge; the Figma pixel comparison must
+account for the native title bar. If custom chrome is ever adopted, the cluster component already exists and `ADR-013`
+must be superseded. Windows native decorations remain until the S17 packaging pass; the in-app cluster is the designed
+surface and is verified there.

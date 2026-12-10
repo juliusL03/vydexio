@@ -1,32 +1,43 @@
+import type { IconName } from "@/components/ui/Icon";
+
 export type NavItem = {
   readonly to: string;
   readonly label: string;
+  readonly icon: IconName;
   readonly end?: boolean;
 };
 
-/** Sidebar order is fixed by DESIGN_SYSTEM §1 (y128 → 336, pitch 52). */
+/** Sidebar order and labels are measured from `3:282` (y128 → 336, pitch 52). */
 export const primaryNav: readonly NavItem[] = [
-  { to: "/", label: "Overview", end: true },
-  { to: "/new-download", label: "New Download" },
-  { to: "/queue", label: "Download Queue" },
-  { to: "/history", label: "Download History" },
-  { to: "/library", label: "Media Library" },
+  { to: "/", label: "Overview", icon: "home", end: true },
+  { to: "/new-download", label: "New Download", icon: "plus" },
+  { to: "/queue", label: "Download Queue", icon: "download" },
+  { to: "/history", label: "History", icon: "history" },
+  { to: "/library", label: "Media Library", icon: "library" },
 ];
 
 /** After the divider at y388. */
 export const secondaryNav: readonly NavItem[] = [
-  { to: "/settings", label: "Settings" },
-  { to: "/account", label: "Account" },
+  { to: "/settings", label: "Settings", icon: "settings" },
+  { to: "/account", label: "Account & License", icon: "user" },
 ];
 
-/** Window header title per route (`docs/design/SCREEN_INVENTORY.md`). */
+/** Mirrors React Router's `NavLink` matching so roving tabindex agrees with the active row. */
+export function isNavItemActive(pathname: string, item: NavItem): boolean {
+  if (pathname === item.to) {
+    return true;
+  }
+  return item.end !== true && pathname.startsWith(`${item.to}/`);
+}
+
+/** Window header title per route, read verbatim from each screen's `Page title` node. */
 export const routeTitles: Readonly<Record<string, string>> = {
   "/": "Overview",
   "/new-download": "New Download",
   "/queue": "Download Queue",
-  "/history": "Download History",
+  "/history": "History",
   "/library": "Media Library",
   "/settings": "Settings",
   "/account": "Account & License",
-  "/pricing": "Pricing",
+  "/pricing": "Account & License / Pricing concept",
 };

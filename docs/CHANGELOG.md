@@ -3,6 +3,42 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 2 closed (2026-12-10)
+
+### Added
+- Eleven real Figma icon exports in `src/assets/icons/` (home, plus, download, history, library, settings, user,
+  folder, bell, sun, and the purple Vydexio mark), replacing the SVG templates left by Sprint 1.
+- `Icon` primitive (`src/components/ui/Icon.tsx`): registry over `?raw` imports, one module-scope normalisation pass
+  that rewrites `stroke="#9DA5B5"` to `currentColor` and strips the inline `style` the CSP rejects, plus 16/18/20/24
+  size classes and an opt-in label.
+- Sidebar composition: `Wordmark` (30×30 mark + 19px/700 "VYDEXIO"), `Sidebar` (224px, 16px padding, WORKSPACE
+  overline, 8px gaps), `NavGroup`/`NavItem` (192×44 rows, measured active `Selection` + `Text`), `StorageSummary`
+  (`3:329`), `ProfileGuest` (`3:335`).
+- Header composition: `WindowHeader` (72px, 14px/600 title, activity indicator, theme/bell/account 32×32),
+  `ActivityIndicator` (`3:345`), `IconButton`, and `WindowControls` (`3:362`, `− □ ×`) wired to Tauri window actions.
+- `LocalStatusBar` (`3:365`) and `PageContainer` (persistent status line + scrollable content, 32/24/16 responsive
+  inset), wired into `AppShell`.
+- Keyboard navigation: per-group roving tabindex with ArrowUp/ArrowDown/Home/End and Space activation.
+- Tests grew 4 → 9: shell regions, Figma nav order/labels, header + status copy, routing, roving arrows + Space,
+  unknown-route fallback, shell snapshot, Windows caption cluster, macOS-native controls.
+
+### Changed
+- `src-tauri/capabilities/default.json` grants `core:window:allow-close`, `allow-minimize`, `allow-toggle-maximize`
+  for the Windows/Linux caption cluster. Still no shell, fs, or http capabilities.
+- `docs/design/COMPONENT_CATALOG.md`, `DESIGN_SYSTEM.md`, `DESIGN_TOKENS.md`: measured type sizes and the
+  native-chrome rule recorded from the Figma nodes, superseding the earlier inferred values.
+- `docs/roadmap/SPRINT_PLAN.md`: Sprint 2 marked **CLOSED** with evidence and deviations.
+
+### Notes
+- Verified: `pnpm typecheck`, `pnpm lint`, `pnpm test` (9/9), `pnpm build` (66 modules, CSS 20.0 kB),
+  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`.
+- Deviations recorded: ADR-013 keeps native decorations — macOS renders no duplicate header cluster, Windows/Linux
+  draw the designed one and Windows keeps native decorations until the S17 packaging pass. The active nav icon stays
+  `Secondary` (measured) instead of the catalog's inferred primary. Theme toggle and notifications are disabled with
+  explicit labels until light tokens and a notification surface exist. Active-download count and engine copy are
+  presentational placeholders until `app_bootstrap` (Sprint 6). Vite 8 / TypeScript 6 supersede the plan's pins.
+- No domain behaviour yet; Sprint 3 (UI primitives) is next.
+
 ## [Unreleased] — Sprint 1 closed (2026-12-10)
 
 ### Added

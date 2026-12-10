@@ -1,18 +1,42 @@
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ActivityIndicator } from "./ActivityIndicator";
+import { IconButton } from "./IconButton";
+import { WindowControls } from "./WindowControls";
 import { routeTitles } from "./navigation";
+import type { WindowPlatform } from "./platform";
 
-/** Fixed 72px header; page title at x32, matching the measured design. */
-export function WindowHeader() {
+type WindowHeaderProps = {
+  /** Placeholder until `app_bootstrap` lands (Sprint 6). */
+  readonly activeDownloads?: number | undefined;
+  readonly platform?: WindowPlatform | undefined;
+};
+
+/**
+ * Fixed 72px header (`3:343`): 14px/600 page title at the 32px inset, then the
+ * activity indicator and 32×32 buttons at a 16px gap, then window controls.
+ */
+export function WindowHeader({ activeDownloads = 2, platform }: WindowHeaderProps) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const title = routeTitles[pathname] ?? "Vydexio";
 
   return (
-    <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-border px-8">
-      <h1 className="text-body font-semibold">{title}</h1>
-      <p className="flex h-[18px] items-center gap-2 text-caption text-text-secondary">
-        <span aria-hidden="true" className="size-2 rounded-full bg-warning" />
-        Local engine idle
-      </p>
+    <header className="flex h-[72px] shrink-0 items-center gap-4 border-b border-border px-4 xl:px-6 min-[1440px]:px-8">
+      <h1 className="min-w-0 flex-1 truncate text-body font-semibold text-text">{title}</h1>
+
+      <ActivityIndicator activeDownloads={activeDownloads} className="max-[1200px]:hidden" />
+
+      <IconButton disabled icon="sun" label="Light theme (coming soon)" />
+      <IconButton disabled icon="bell" label="Notifications (none)" />
+      <IconButton
+        icon="user"
+        label="Account and License"
+        onClick={() => {
+          void navigate("/account");
+        }}
+      />
+
+      <WindowControls platform={platform} />
     </header>
   );
 }

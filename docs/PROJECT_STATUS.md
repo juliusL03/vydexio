@@ -3,7 +3,7 @@
 > Update at the end of every milestone. Keep it short and current.
 
 **Last updated:** 2026-12-10
-**Phase:** **Sprint 1 complete** (shell scaffold) · Sprint 2 awaiting start
+**Phase:** **Sprint 2 complete** (app shell and navigation) · Sprint 3 awaiting start
 
 ## Figma access
 
@@ -38,8 +38,10 @@ public distribution. **ADR-011** (unsigned artifacts) and **ADR-012** (Windows b
 
 ## Current implementation milestone
 
-**Milestone 1 — Sprint 1 complete (2026-12-10).** The Tauri shell renders the Figma-measured layout and the token
-palette. No feature behaviour exists yet.
+**Milestone 1 — Sprint 2 complete (2026-12-10).** The full shell is implemented: measured sidebar (wordmark, nav,
+storage, guest profile), 72px header with activity + icon buttons + platform controls, persistent local status bar,
+scrollable page container, roving-tabindex keyboard nav, and the responsive 1440/1280/1024 insets. No domain feature
+behaviour exists yet; the activity count and engine copy are presentational until `app_bootstrap` (Sprint 6).
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
@@ -59,6 +61,21 @@ palette. No feature behaviour exists yet.
 | Capabilities | `core:default`, `dialog:default`, `store:default`, `opener:default` only — no shell |
 | GitHub Actions `ci` workflow | **green** on `main` (web 27 s, rust 17 s) — run [48480991209](https://github.com/juliusL03/vydexio/actions/runs/48480991209) |
 | Remote | `juliusL03/vydexio`, **private**, `main` tracking `origin/main` |
+
+## Sprint 2 evidence (verified)
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | pass (`tsc --noEmit`, TS 6 strict) |
+| `pnpm lint` | pass (ESLint 10, zero warnings) |
+| `pnpm test` | pass — **9/9** (regions, Figma nav order, header/status copy, routing, roving arrows + Space, unknown route, shell snapshot, Windows controls, macOS-native controls) |
+| `pnpm build` | pass — Vite 8 production build (66 modules, CSS 20.0 kB) |
+| `cargo fmt -- --check` | pass |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| Icons | 11 real Figma SVGs in `src/assets/icons/` (nav, header, folder, mark); strokes rewritten to `currentColor` at module scope |
+| Capabilities | added `core:window:allow-close/minimize/toggle-maximize` for the Windows control cluster; still no shell/fs/http |
+| Responsive | inset `px-4 xl:px-6 min-[1440px]:px-8`; activity indicator hidden below 1200px; `minmax(0,1fr)` prevents horizontal overflow |
+| Snapshot | `src/components/shell/__snapshots__/AppShell.test.tsx.snap` |
 
 ## Environment — verified 2026-12-09
 
@@ -84,6 +101,7 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 |---|---|---|---|
 | 1 | Pixel-level Figma verification not done | Milestone 2 sign-off needs a human/image-capable pass | Design review |
 | 2 | Disk free ~20 GiB; Rust `target/` is large | Local release builds may run out of space | Dev env — `cargo clean` between milestones |
+| 3 | Windows still uses native decorations while the header draws the designed cluster | Duplicate caption buttons until the S17 packaging pass | Sprint 17 |
 
 ## Known limitations of the audit
 
@@ -107,7 +125,8 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Sprint 2 — App shell and navigation (M1).** One screen-touching change at a time after the shell is real.
-2. Confirm the GitHub Actions CI run is green on the pushed commit (the workflow file exists; the run happens on GitHub).
+1. **Sprint 3 — UI primitives (M2).** `Icon` gallery (all 20 + 8 state icons), `Button` 5 variants, `Input` 3 states,
+   `Badge` 6 statuses, switches/selects, progress, and the dev-only `/dev/components` route.
+2. Confirm the GitHub Actions CI run is green on the Sprint 2 commit.
 3. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~20 GiB free.
 4. Before Milestone 2 sign-off, do a human/image-capable pixel pass against the Figma frames (see Known limitations).
