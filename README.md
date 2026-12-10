@@ -1,0 +1,72 @@
+# Vydexio
+
+Local-first media downloader and library for **macOS** and **Windows**. Paste an authorized direct media
+link, download it, convert it, and manage the result — everything stays on your machine.
+
+> **Status:** Sprint 1 — shell only. No downloading yet. The phase tracker is
+> [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
+
+## Stack
+
+| Layer        | Choice                                                  |
+| ------------ | ------------------------------------------------------- |
+| UI           | React 19 · TypeScript 6 (strict) · Vite 8 · Tailwind v4 |
+| Shell / IPC  | Tauri 2 (Rust)                                          |
+| Media engine | Python 3.12 sidecar (JSON-RPC over stdio)               |
+| Processing   | FFmpeg (remux, audio extraction)                        |
+| Data         | SQLite, owned by Rust                                   |
+
+## Prerequisites
+
+Node 24 (pinned in `.node-version`), pnpm, Rust stable, Python 3.12, FFmpeg.
+Run the checker before anything else:
+
+```sh
+./scripts/setup-dev.sh
+```
+
+It prints a table and exits non-zero if something is missing. It never installs anything.
+
+## Commands
+
+```sh
+pnpm install          # install JS dependencies
+pnpm tauri dev        # run the desktop app with HMR
+pnpm test             # vitest (jsdom + Testing Library)
+pnpm lint             # eslint
+pnpm typecheck        # tsc --noEmit
+pnpm build            # typecheck + production frontend build
+pnpm tauri build      # bundle the app for the current OS
+```
+
+Rust checks live in `src-tauri/`:
+
+```sh
+cargo fmt   --manifest-path src-tauri/Cargo.toml -- --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+```
+
+## Layout
+
+```
+src/            React app (routes/, components/, lib/, stores/, styles/, test/)
+src-tauri/      Rust shell, capabilities, icons
+engine/         Python sidecar (created at Sprint 8)
+docs/           product, architecture, design, page specs, roadmap
+scripts/        developer tooling
+```
+
+Full tree and naming rules: [`docs/architecture/PROJECT_STRUCTURE.md`](docs/architecture/PROJECT_STRUCTURE.md).
+
+## Distribution
+
+Unsigned, private builds ([ADR-011](docs/DECISIONS.md)):
+
+- **macOS:** `cargo tauri build --bundles dmg` — runs locally; Command Line Tools are enough, no Xcode.
+- **Windows:** built on GitHub Actions `windows-latest` ([ADR-012](docs/DECISIONS.md)) — Tauri cannot
+  cross-compile from macOS.
+
+## Ground rules
+
+Authorized, directly downloadable media only. No DRM bypass, no authentication bypass, no geo-restriction
+bypass, no paywall circumvention. See [`docs/architecture/SECURITY.md`](docs/architecture/SECURITY.md).

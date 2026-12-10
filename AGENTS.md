@@ -42,15 +42,24 @@ dependencies, or implement UI until `docs/PROJECT_STATUS.md` says the phase has 
 
 ## Distribution targets
 
-| Platform | Artifact | Command | Host |
-|---|---|---|---|
-| macOS (arm64) | `.dmg` | `cargo tauri build --bundles dmg` | this machine (CLT only) |
+| Platform      | Artifact      | Command                           | Host                            |
+| ------------- | ------------- | --------------------------------- | ------------------------------- |
+| macOS (arm64) | `.dmg`        | `cargo tauri build --bundles dmg` | this machine (CLT only)         |
 | Windows (x64) | `.exe` (NSIS) | `pnpm tauri build --bundles nsis` | GitHub Actions `windows-latest` |
 
 Full Xcode is **not** installed and is **not** required: Command Line Tools provide the macOS SDK, `codesign`,
 `notarytool`, `stapler`, and `hdiutil`.
 
-## Commands (once implementation starts)
+## Commands
 
-Not yet defined. They will be recorded here when the Tauri scaffold lands (Milestone 1).
-Available now: `scripts/setup-dev.sh` — verifies the toolchain and prints the version table.
+```sh
+./scripts/setup-dev.sh   # verify toolchain (never installs)
+pnpm install             # JS deps
+pnpm tauri dev           # desktop app with HMR
+pnpm test                # vitest
+pnpm lint                # eslint
+pnpm typecheck           # tsc --noEmit
+pnpm build               # typecheck + Vite production build
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+```

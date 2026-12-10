@@ -2,8 +2,8 @@
 
 > Update at the end of every milestone. Keep it short and current.
 
-**Last updated:** 2026-12-09
-**Phase:** Planning complete · **Sprint 0 complete** (toolchain verified) · Sprint 1 awaiting Milestone 1 approval
+**Last updated:** 2026-12-10
+**Phase:** **Sprint 1 complete** (shell scaffold) · Sprint 2 awaiting start
 
 ## Figma access
 
@@ -38,10 +38,25 @@ public distribution. **ADR-011** (unsigned artifacts) and **ADR-012** (Windows b
 
 ## Current implementation milestone
 
-**Milestone 0 — Sprint 0 complete (2026-12-09).** Toolchain verified; only Milestone 1 approval remains.
+**Milestone 1 — Sprint 1 complete (2026-12-10).** The Tauri shell renders the Figma-measured layout and the token
+palette. No feature behaviour exists yet.
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
+
+## Sprint 1 evidence (verified)
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | pass (`tsc --noEmit`, TS 6 strict) |
+| `pnpm lint` | pass (ESLint 10, type-checked rules) |
+| `pnpm test` | pass — 4/4 (`AppShell` regions, nav order, routing, unknown-route fallback) |
+| `pnpm build` | pass — Vite 8 production build; emitted CSS contains the Figma token values |
+| `cargo fmt -- --check` | pass |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| `pnpm tauri dev` | launched; Vite ready and Rust binary ran |
+| Debug bundle window geometry | `inner_size=2880×1920`, `scale=2.0` → **1440×960 logical**, matching the design frame |
+| Capabilities | `core:default`, `dialog:default`, `store:default`, `opener:default` only — no shell |
 
 ## Environment — verified 2026-12-09
 
@@ -61,12 +76,12 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Blockers
 
-**None for Milestone 1.** Previously listed blockers 1–6 are resolved (see the environment table and ADR-009/011/012).
+**None.** Sprint 1 gaps (no remote, no commit) are closed by this milestone's push.
 
 | # | Remaining gap | Impact | Owner |
 |---|---|---|---|
-| 1 | No git remote; repo has zero commits | GitHub Actions cannot run until pushed | Sprint 1 |
-| 2 | Milestone 1 not yet approved | Sprint 1 cannot start | Product (user) |
+| 1 | Pixel-level Figma verification not done | Milestone 2 sign-off needs a human/image-capable pass | Design review |
+| 2 | Disk free ~20 GiB; Rust `target/` is large | Local release builds may run out of space | Dev env — `cargo clean` between milestones |
 
 ## Known limitations of the audit
 
@@ -90,7 +105,7 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Approve Milestone 1** (the only gate left).
-2. **Sprint 1** — scaffold the shell only, no feature work.
-3. During Sprint 1: initial commit → private GitHub repo → CI skeleton (required before the S8 Windows job).
-4. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has 24 GiB free.
+1. **Sprint 2 — App shell and navigation (M1).** One screen-touching change at a time after the shell is real.
+2. Confirm the GitHub Actions CI run is green on the pushed commit (the workflow file exists; the run happens on GitHub).
+3. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~20 GiB free.
+4. Before Milestone 2 sign-off, do a human/image-capable pixel pass against the Figma frames (see Known limitations).

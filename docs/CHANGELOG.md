@@ -3,6 +3,33 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 1 closed (2026-12-10)
+
+### Added
+- Tauri 2 shell scaffold (`src-tauri/`) with window `1440×960` (min `1024×768`), CSP
+  `default-src 'self'`, and a capability allowlist limited to `core/dialog/store/opener` (no shell).
+- React 19 + TypeScript 6 (strict) + Vite 8 frontend with Tailwind v4 `@theme` tokens in
+  `src/styles/tokens.css` (mirrors `docs/design/DESIGN_TOKENS.md`) and Inter as a bundled font.
+- `AppShell` two-column layout (224px sidebar, 72px header, 32px content inset) and 8 placeholder routes
+  (Overview, New Download, Download Queue, Download History, Media Library, Settings, Account & License, Pricing).
+- Tooling: Vitest 5 + Testing Library + jsdom, ESLint 10 (type-checked) + Prettier 3, `@/*` path alias.
+- GitHub Actions CI skeleton (`.github/workflows/ci.yml`) for web checks and Rust fmt/clippy on `macos-latest`.
+- `README.md` with the real commands and distribution notes.
+
+### Changed
+- `docs/architecture/TECH_STACK.md` aligned to the installed reality: Vite 8, TypeScript 6, Rust edition 2024,
+  FFmpeg/packaging notes reflecting ADR-009/011/012.
+- `AGENTS.md` commands section now lists the real scaffold commands.
+
+### Notes
+- Verified: `pnpm typecheck`, `pnpm lint`, `pnpm test` (4/4), `pnpm build` (tokens emitted in CSS),
+  `cargo fmt --check`, `cargo clippy --all-targets -D warnings`, `pnpm tauri dev` launches, and a debug bundle
+  reported `inner_size=2880×1920` at `scale=2.0` (1440×960 logical).
+- Deviations recorded: `HashRouter` (custom protocol has no history fallback); CSP retains `ipc:`/`asset:`/`data:`
+  origins required by Tauri; app icons/sidebar mark are templates until brand assets land; Vite 8/TS 6 supersede the
+  plan's Vite 7/TS 5.7+ pin.
+- No feature behaviour was implemented; Sprint 2 is next.
+
 ## [Unreleased] — planning and documentation phase
 
 ### Added

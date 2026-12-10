@@ -1,0 +1,34 @@
+import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AppShell } from "@/components/shell/AppShell";
+import { AccountLicensePage } from "@/routes/account-license";
+import { DownloadHistoryPage } from "@/routes/download-history";
+import { DownloadQueuePage } from "@/routes/download-queue";
+import { FuturePricingPage } from "@/routes/future-pricing";
+import { MediaLibraryPage } from "@/routes/media-library";
+import { NewDownloadPage } from "@/routes/new-download";
+import { OverviewPage } from "@/routes/overview";
+import { SettingsPage } from "@/routes/settings";
+
+/**
+ * HashRouter, not BrowserRouter: the production build is served from a custom
+ * asset protocol that has no history fallback, so a deep link must live in the hash.
+ */
+export function App() {
+  return (
+    <HashRouter>
+      <AppShell>
+        <Routes>
+          <Route path="/" element={<OverviewPage />} />
+          <Route path="/new-download" element={<NewDownloadPage />} />
+          <Route path="/queue" element={<DownloadQueuePage />} />
+          <Route path="/history" element={<DownloadHistoryPage />} />
+          <Route path="/library" element={<MediaLibraryPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/account" element={<AccountLicensePage />} />
+          <Route path="/pricing" element={<FuturePricingPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AppShell>
+    </HashRouter>
+  );
+}

@@ -7,14 +7,14 @@ Every choice below is a decision with a cost. Anything not listed here needs an 
 | Layer | Choice | Version target | Verdict |
 |---|---|---|---|
 | UI framework | React | 19.x | Adopt |
-| Language | TypeScript | 5.7+ (strict) | Adopt |
-| Build tool | Vite | 7.x | Adopt |
+| Language | TypeScript | 6.x (strict) | Adopt |
+| Build tool | Vite | 8.x | Adopt |
 | Styling | Tailwind CSS | 4.x (CSS-first `@theme`) | Adopt |
 | Desktop shell | Tauri | 2.x | Adopt |
-| Core language | Rust | stable, edition 2021 | Adopt |
+| Core language | Rust | stable, edition 2024 | Adopt |
 | Media engine | Python | **3.12** (pinned) | Adopt |
 | Downloader | `yt-dlp` | pinned per release | Adopt, legally constrained |
-| Media processing | FFmpeg | LGPL build, pinned | Proposed (ADR-009) |
+| Media processing | FFmpeg | 9.x, pinned per build | Adopt for private builds (ADR-009) |
 | Database | SQLite via `rusqlite` (bundled) | 3.45+ | Adopt |
 | Server-state | TanStack Query | 5.x | Adopt |
 | UI state | Zustand | 5.x | Adopt |
@@ -24,7 +24,7 @@ Every choice below is a decision with a cost. Anything not listed here needs an 
 
 ## Frontend
 
-**React 19 + TypeScript + Vite 7.** Fast HMR, static assets out of the box, first-class Tauri support.
+**React 19 + TypeScript 6 + Vite 8.** Fast HMR, static assets out of the box, first-class Tauri support.
 *Costs:* no SSR (irrelevant for desktop); React 19 ecosystem lag on some libraries.
 *Rejected:* Svelte (smaller but less team familiarity), Next.js (server features unused, heavier).
 
@@ -43,10 +43,11 @@ screen-reader-correct. Radix provides behavior; styling comes entirely from our 
 
 **Tauri 2 + Rust.** 3–10 MB shell vs Electron's ~100 MB, a real permission model, native WebView on both OSes,
 and first-class sidecar/updater/notification plugins.
-*Costs:* Rust learning curve; WebView differences (WKWebView vs WebView2) must be tested per OS; no Rust toolchain
-on this machine yet.
+*Costs:* Rust learning curve; WebView differences (WKWebView vs WebView2) must be tested per OS. Rust 1.100.1 is
+installed; Windows behaviour is verified in CI, because Tauri cannot cross-compile (ADR-012).
 *Security:* capabilities are opt-in. The `shell` plugin is **not** installed; the frontend cannot execute commands.
-*Packaging:* `cargo tauri build` per OS; sidecars declared in `bundle.externalBin`; DMG + MSI/NSIS.
+*Packaging:* macOS `.dmg` locally via `cargo tauri build --bundles dmg`; Windows NSIS `.exe` in GitHub Actions;
+sidecars declared in `bundle.externalBin`. Builds are unsigned (ADR-011).
 
 ## Media engine
 

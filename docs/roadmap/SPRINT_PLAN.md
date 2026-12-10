@@ -107,23 +107,27 @@ keep release builds in CI.
 
 ---
 
-### Sprint 1 — Foundation (M1)
+### Sprint 1 — Foundation (M1) — **CLOSED 2026-12-09**
 
 **Goal:** a window that renders our tokens and nothing else.
 
-- [ ] Scaffold Tauri 2 + React 19 + TS (strict) + Vite 7
-- [ ] Tailwind v4 via `@tailwindcss/vite`; `src/styles/tokens.css` from `DESIGN_TOKENS.md`
-- [ ] Vitest + RTL + `src/test/setup.ts`; ESLint + Prettier
-- [ ] Path alias `@/*`; folder skeleton per `PROJECT_STRUCTURE.md`
-- [ ] Tauri config: 1440×960 default, min 1024×768, CSP `default-src 'self'`
-- [ ] Capabilities file: core + dialog + store + opener only (no shell)
-- [ ] `AppShell` static two-column grid at 224/72/32
-- [ ] Initial commit; push to a **private GitHub repo** (prerequisite for Windows CI, ADR-012)
-- [ ] CI skeleton: `pnpm lint && pnpm test && cargo test` on `macos-latest`
+- [x] Scaffold Tauri 2 + React 19 + TS 6 (strict) + **Vite 8** — the current Tauri template; the plan's "Vite 7" was
+  one major behind and pinning it would have been gratuitous
+- [x] Tailwind v4 via `@tailwindcss/vite`; `src/styles/tokens.css` from `DESIGN_TOKENS.md`
+- [x] Vitest 5 + RTL + `src/test/setup.ts`; ESLint 10 + Prettier 3
+- [x] Path alias `@/*`; folder skeleton per `PROJECT_STRUCTURE.md`
+- [x] Tauri config: 1440×960 default, min 1024×768, CSP `default-src 'self'`
+- [x] Capabilities file: core + dialog + store + opener only (no shell)
+- [x] `AppShell` static two-column grid at 224/72/32
+- [x] Initial commit; pushed to a **private GitHub repo** (prerequisite for Windows CI, ADR-012)
+- [x] CI skeleton: typecheck, lint, test, build, `cargo fmt`, `cargo clippy` on `macos-latest`
 
-**Exit:** `pnpm tauri dev` opens a correctly proportioned empty shell; tokens render; `pnpm test` passes; no capability drift.
-**Demo:** window with sidebar/header bands and token swatches in the content area.
-**Risk:** Tauri 2 + Tailwind v4 version coupling — pin both, document in ADR-007 follow-up if needed.
+**Exit:** `pnpm tauri dev` opens a correctly proportioned empty shell; tokens render; `pnpm test` passes; no
+capability drift. ✅ — window measured at 1440×960 logical (2880×1920 physical at 2× scale); 4/4 tests pass.
+
+**Recorded deviations:** `HashRouter` (the production custom protocol has no history fallback); CSP keeps
+`ipc:`/`asset:`/`data:` origins because Tauri's IPC and asset protocols require them; app icons and the sidebar
+mark are templates, replaced when brand assets land.
 
 ---
 
