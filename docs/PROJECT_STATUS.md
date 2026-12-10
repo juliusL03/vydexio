@@ -57,6 +57,8 @@ palette. No feature behaviour exists yet.
 | `pnpm tauri dev` | launched; Vite ready and Rust binary ran |
 | Debug bundle window geometry | `inner_size=2880×1920`, `scale=2.0` → **1440×960 logical**, matching the design frame |
 | Capabilities | `core:default`, `dialog:default`, `store:default`, `opener:default` only — no shell |
+| GitHub Actions `ci` workflow | **green** on `main` (web 27 s, rust 17 s) — run [48480991209](https://github.com/juliusL03/vydexio/actions/runs/48480991209) |
+| Remote | `juliusL03/vydexio`, **private**, `main` tracking `origin/main` |
 
 ## Environment — verified 2026-12-09
 

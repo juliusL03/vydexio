@@ -29,6 +29,9 @@ No release has shipped yet.
   origins required by Tauri; app icons/sidebar mark are templates until brand assets land; Vite 8/TS 6 supersede the
   plan's Vite 7/TS 5.7+ pin.
 - No feature behaviour was implemented; Sprint 2 is next.
+- CI was fixed after its first run: `pnpm/action-setup` now reads the version from `package.json` instead of also
+  receiving `version: 10` (that mismatch fails with `ERR_PNPM_BAD_PM_VERSION`), and the workflow uses the Node 24
+  action majors (`checkout@v7`, `setup-node@v7`). Both jobs pass.
 
 ## [Unreleased] — planning and documentation phase
 
