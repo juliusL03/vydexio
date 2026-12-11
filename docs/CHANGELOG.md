@@ -3,6 +3,18 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — dev launcher (2026-12-11)
+
+### Added
+- `scripts/dev.sh` — one command to run the app for manual testing. Defaults to the desktop window
+  (`pnpm tauri dev`); `--web` serves the same UI at `http://localhost:1420` for fast browser checks; `-- --flag`
+  forwards extra flags to `tauri dev`/`vite`. It installs missing JS dependencies, refuses to start when port 1420
+  is busy (Vite runs `strictPort`), and prints the route list plus the keyboard path to try.
+
+### Notes
+- Checked both modes: `--web` returns 200 with `<title>Vydexio</title>` and frees port 1420 on exit; desktop flag
+  passthrough reaches the Tauri CLI. No app code changed.
+
 ## [Unreleased] — Sprint 2 closed (2026-12-10)
 
 ### Added

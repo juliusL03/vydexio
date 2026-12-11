@@ -3,7 +3,7 @@
 Local-first media downloader and library for **macOS** and **Windows**. Paste an authorized direct media
 link, download it, convert it, and manage the result — everything stays on your machine.
 
-> **Status:** Sprint 1 — shell only. No downloading yet. The phase tracker is
+> **Status:** Sprint 2 — app shell and navigation. No downloading yet. The phase tracker is
 > [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 ## Stack
@@ -30,8 +30,10 @@ It prints a table and exits non-zero if something is missing. It never installs 
 ## Commands
 
 ```sh
+./scripts/dev.sh      # run the app for manual testing (desktop window)
+./scripts/dev.sh --web    # same UI in the browser, faster to iterate
 pnpm install          # install JS dependencies
-pnpm tauri dev        # run the desktop app with HMR
+pnpm tauri dev        # run the desktop app with HMR (no preflight checks)
 pnpm test             # vitest (jsdom + Testing Library)
 pnpm lint             # eslint
 pnpm typecheck        # tsc --noEmit

@@ -54,8 +54,9 @@ Full Xcode is **not** installed and is **not** required: Command Line Tools prov
 
 ```sh
 ./scripts/setup-dev.sh   # verify toolchain (never installs)
+./scripts/dev.sh         # desktop app for manual testing (+ HMR); --web for a browser
 pnpm install             # JS deps
-pnpm tauri dev           # desktop app with HMR
+pnpm tauri dev           # desktop app with HMR (no preflight checks)
 pnpm test                # vitest
 pnpm lint                # eslint
 pnpm typecheck           # tsc --noEmit
