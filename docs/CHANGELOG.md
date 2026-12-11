@@ -3,6 +3,39 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 3 closed (2026-12-11)
+
+### Added
+- Nine Tier 0 primitives under `src/components/ui/`, each with its own test file: `Icon` (28 Figma exports),
+  `Button`, `Input`, `Badge`, `Switch`, `Select`, `Checkbox` (inferred), `Tooltip` (inferred), `ProgressBar`, plus the
+  local `cx()` class-name helper.
+- `Button` gains `loading` (spinner + `aria-busy`, blocks input) and `fullWidth`; actions are Primary/Secondary/Danger,
+  hover and disabled are CSS/native states.
+- `Badge` covers Downloading, Completed, Paused, Failed, Waiting and Coming soon with optional dot and live-region role.
+- `ProgressBar` uses native `<progress>`; `.vy-progress` rules in `@layer components` style the track/fill and the
+  paused/completed colours without inline styles, keeping CSP `style-src 'self'`.
+- Dev-only `/dev/components` gallery (`src/routes/dev-components/`) behind `import.meta.env.DEV`: palette, type scale,
+  all 28 icons, and every component state. `scripts/dev.sh` now prints its URL.
+
+### Changed
+- `Icon` moved to `src/components/ui/icon/Icon.tsx`; 17 new SVGs added (warning, refresh, trash, file, chevron, copy,
+  shield, list, grid, menu-more, music, link, arrow, x, check, pause, play, search) for 28 total. The normalisation pass
+  rewrites `stroke="#9DA5B5"` to `currentColor` and strips the inline `style` attribute.
+- `docs/design/COMPONENT_CATALOG.md`: Tier 0 rewritten with measured geometry (Button 160×40 13px/600, Input 360×48,
+  Badge 112×28 12px/500, Select 240×40, Switch 36×20, Progress 280×6), inferred components marked, dependency order
+  updated.
+- `docs/design/DESIGN_TOKENS.md`: Sprint 3 type sizes recorded; icon list corrected to 28; badge tint pairs resolved
+  (flat `Elevated` pill, coloured label only); token drift check documented as **not yet automated**.
+
+### Notes
+- Verified: `pnpm typecheck`, `pnpm lint`, `pnpm test` (**48/48**, 11 files), `pnpm build` (CSS 26.17 kB, JS 300.50 kB),
+  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`.
+- Gallery exclusion proven: gallery copy and variant text are absent from `dist/assets/*.js`; only the route-title
+  string survives.
+- Deviations recorded in `SPRINT_PLAN.md` Sprint 3: three Button action variants (not five); `min-w-28` badge floor;
+  Select chevron rotated 90°; Checkbox/Tooltip inferred; native Switch; native `<progress>`.
+- No new runtime dependencies; no raw hex in components.
+
 ## [Unreleased] — dev launcher (2026-12-11)
 
 ### Added

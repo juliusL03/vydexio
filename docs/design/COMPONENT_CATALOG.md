@@ -7,15 +7,25 @@ Local status bar" structure found on all eight main screens. Build order follows
 
 | Component | Figma node | Variants / states | Props (TS) | Used by |
 |---|---|---|---|---|
-| `Button` | `3:84`–`3:92` | `Primary`, `Hover`, `Secondary`, `Danger`, `Disabled` | `variant`, `size`, `iconLeft?`, `iconRight?`, `loading?`, `fullWidth?`, `onClick`, `disabled` | every screen |
-| `Input` | `3:95`–`3:99` | `Default`, `Focused`, `Error` | `value`, `onChange`, `placeholder`, `error?`, `leadingIcon?`, `trailingSlot?`, `disabled`, `readOnly` | New Download, History, Library, Settings |
-| `Badge` | `3:102`–`3:112` | `Downloading`, `Completed`, `Paused`, `Failed`, `Waiting`, `Coming soon` | `status`, `label?`, `dot?` | Queue, History, Library, Account, Pricing |
-| `Icon` | 20 symbols (`3:116`–`3:173`, +8 in states) | size 24 (16/20 where needed) | `name`, `size`, `className`, `aria-label` | everywhere |
-| `Checkbox` / `Radio` / `Switch` | inferred in Settings groups (`3:2015`) | default / checked / disabled | `checked`, `onChange`, `label`, `description?` | Settings, filters |
-| `ProgressBar` | inferred in Queue rows (`3:2657`) | determinate / indeterminate / paused / failed | `value`, `state`, `showLabel?` | Queue, Overview |
+| `Button` | `3:84`–`3:92` | `Primary`, `Hover`, `Secondary`, `Danger`, `Disabled`. Hover and Disabled are CSS/native states, not props | `variant`, `iconLeft?`, `iconRight?`, `loading?`, `fullWidth?`, `children` | every screen |
+| `Input` | `3:95`–`3:99` | `Default`, `Focused`, `Error` (Focused is `:focus-within`) | `leadingIcon?`, `trailingSlot?`, `error?`, native input props | New Download, History, Library, Settings |
+| `Badge` | `3:102`–`3:112` | `downloading`, `completed`, `paused`, `failed`, `waiting`, `coming-soon` | `status`, `label?`, `dot?`, `live?` | Queue, History, Library, Account, Pricing |
+| `Icon` | 28 symbols (`3:115`) | size 24 (16/18/20 where needed) | `name`, `size`, `className`, `label?` | everywhere |
+| `Switch` | `3:14421` off / `3:14423` on | off / on / disabled | `checked`, `onChange`, native button props | Settings, filters |
+| `Checkbox` | **none** (inferred) | unchecked / checked / disabled | `label?`, `description?`, native input props | Filters, future screens |
+| `Select` | `3:221` closed (`3:226` open) | closed / open / disabled | `options`, native select props | New Download, Settings |
+| `ProgressBar` | `3:214`–`3:218` | `active` / `paused` / `completed` | `value`, `state`, `label` | Queue, Overview |
+| `Tooltip` | **none** (inferred) | top / bottom | `label`, `children`, `side?` | Account, Pricing, disabled actions |
 
-**Rules** — one implementation, many call sites. `Button` has exactly the five variants in Figma; a sixth requires a
-decision record. `Badge` maps 1:1 to `DownloadStatus`; never pass raw colors.
+**Measured (Sprint 3):** Button 160×40, 13px/600, radius 8, 8px gap; Primary `Primary` → Hover `Hover`,
+Secondary/Disabled `Elevated`, Danger `Error` with `Background` text. Input 360×48, 1px border, 16px left
+inset. Badge 112×28, 12px/500. Select 240×40, 13px/400, 24px chevron. Switch 36×20, 14px thumb inset 3px.
+Progress 280×6, 8px radius. Focus is a 1px `Primary` border on Input and the global 2px outline elsewhere.
+
+**Rules** — one implementation, many call sites. `Button` has exactly the three action variants in Figma; Hover and
+Disabled are states, and a fourth action variant requires a decision record. `Badge` never takes raw colours; pages
+map `DownloadStatus` to a badge status. `Checkbox` and `Tooltip` have no Figma node — they are marked inferred and
+must be revisited when a designed screen introduces them.
 
 ## Tier 1 — shell (identical on all screens; highest reuse risk)
 
@@ -73,7 +83,7 @@ decision record. `Badge` maps 1:1 to `DownloadStatus`; never pass raw colors.
 ## Dependency order for Milestone 2
 
 ```
-Icon → Badge → Button → Input → Switch/Checkbox → ProgressBar
+Icon → Badge → Button → Input → Switch/Checkbox/Select → ProgressBar → Tooltip
   → PageTitle → IconButton → ActivityIndicator → NavItem → NavGroup
   → StorageSummary → ProfileGuest → Sidebar → WindowHeader → LocalStatusBar → AppShell
   → MediaThumb → MediaRow/MediaCard → Table → EmptyState → StatCard

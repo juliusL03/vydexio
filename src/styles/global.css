@@ -59,6 +59,39 @@
   }
 }
 
+@layer components {
+  /* ProgressBar (`3:214`–`3:218`): 6px track, 8px radius, state-driven fill.
+     Native <progress> keeps semantics and avoids inline styles (CSP). */
+  .vy-progress {
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border: none;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background-color: var(--color-border);
+  }
+
+  .vy-progress::-webkit-progress-bar {
+    background-color: var(--color-border);
+    border-radius: var(--radius-md);
+  }
+
+  .vy-progress::-webkit-progress-value {
+    background-color: var(--color-primary);
+    border-radius: var(--radius-md);
+    transition: width 120ms ease-out;
+  }
+
+  .vy-progress[data-state="paused"]::-webkit-progress-value {
+    background-color: var(--color-warning);
+  }
+
+  .vy-progress[data-state="completed"]::-webkit-progress-value {
+    background-color: var(--color-success);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Icon } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/icon/Icon";
 
 /** Storage summary `3:329`: 192×103, `Surface`, 12px radius, 16px padding. */
 export function StorageSummary() {

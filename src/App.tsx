@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/shell/AppShell";
 import { AccountLicensePage } from "@/routes/account-license";
+import { ComponentGalleryPage } from "@/routes/dev-components";
 import { DownloadHistoryPage } from "@/routes/download-history";
 import { DownloadQueuePage } from "@/routes/download-queue";
 import { FuturePricingPage } from "@/routes/future-pricing";
@@ -26,6 +27,9 @@ export function App() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/account" element={<AccountLicensePage />} />
           <Route path="/pricing" element={<FuturePricingPage />} />
+          {import.meta.env.DEV && (
+            <Route path="/dev/components" element={<ComponentGalleryPage />} />
+          )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell>

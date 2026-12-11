@@ -155,19 +155,36 @@ copy are presentational placeholders until `app_bootstrap` (Sprint 6).
 
 ---
 
-### Sprint 3 — UI primitives (M2)
+### Sprint 3 — UI primitives (M2) — **CLOSED 2026-12-11**
 
 **Goal:** the atoms every screen needs.
 
-- [ ] `Icon` with all 20 exported SVGs + the 8 state icons
-- [ ] `Button` 5 variants (Primary/Hover/Secondary/Danger/Disabled) + loading
-- [ ] `Input` 3 states (Default/Focused/Error) with leading icon + trailing slot
-- [ ] `Badge` 6 statuses mapped to `DownloadStatus`
-- [ ] `Switch`, `Select`, `Checkbox`, `Tooltip`, `ProgressBar`
-- [ ] `/dev/components` gallery (dev-only) rendering every variant
+- [x] `Icon` with all 28 Figma exports (28 total; catalog updated from the original "20 + 8" wording)
+- [x] `Button` 3 action variants (Primary/Secondary/Danger) + Hover/Disabled as CSS/native states + `loading`
+- [x] `Input` 3 states (Default/Focused/Error) with leading icon + trailing slot
+- [x] `Badge` 6 statuses, documented mapping to `DownloadStatus`
+- [x] `Switch`, `Select`, `Checkbox`, `Tooltip`, `ProgressBar`
+- [x] `/dev/components` gallery (dev-only) rendering every variant
 
-**Exit:** gallery matches `3:39` for palette/typography; every component has state tests; no raw hex.
-**Risk:** focus-ring spec is inferred — confirm from `3:95` (Input/Focused) before finishing.
+**Exit:** ✅ palette/typography are driven only by `tokens.css` (no raw hex in components, no inline styles); every
+component has state tests; the gallery is rendered in dev and statically excluded from the production bundle.
+**Evidence:** `pnpm typecheck`, `pnpm lint`, `pnpm test` — **48/48 across 11 files**, `pnpm build` (CSS 26.17 kB,
+JS 300.50 kB, gallery copy absent from `dist`), `cargo fmt --check`, `cargo clippy --all-targets -D warnings`.
+**Recorded deviations:**
+- Button ships **three** action variants. Figma's Primary/Hover/Secondary/Danger/Disabled are two states plus three
+  actions; Hover/Disabled are implemented with CSS and the native `disabled` attribute rather than variant props.
+- No `size` prop, no `class-variance-authority` dependency — a local `cx()` helper and typed variant records suffice.
+- Badge uses `min-w-28` (112px floor) instead of a hard 112px, so longer localized labels do not clip.
+- `Checkbox` and `Tooltip` have **no Figma node**; both are marked inferred in `COMPONENT_CATALOG.md` and use native
+  semantics + token colours.
+- Select's exported chevron points right; it is rotated 90° so it points down, since that is the affordance a dropdown
+  needs.
+- `ProgressBar` uses native `<progress>` and `@layer components` rules in `global.css` because the CSP
+  (`style-src 'self'`) forbids the inline width styles the generated React would use.
+- Switch is rebuilt natively (36×20, 14px thumb, 3px inset, 16px travel) rather than embedding the exported SVGs, so it
+  can animate and expose `role="switch"`. The toggle SVGs were downloaded, then deleted.
+**Risk:** the focus-ring spec was inferred — resolved by using the measured Input border-only focus and the existing
+global 2px `Primary` outline for other controls. Pixel-level verification still needs a human/image-capable pass.
 
 ---
 

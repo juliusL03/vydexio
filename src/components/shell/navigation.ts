@@ -1,4 +1,4 @@
-import type { IconName } from "@/components/ui/Icon";
+import type { IconName } from "@/components/ui/icon/Icon";
 
 export type NavItem = {
   readonly to: string;
@@ -40,4 +40,5 @@ export const routeTitles: Readonly<Record<string, string>> = {
   "/settings": "Settings",
   "/account": "Account & License",
   "/pricing": "Account & License / Pricing concept",
+  "/dev/components": "Component gallery",
 };

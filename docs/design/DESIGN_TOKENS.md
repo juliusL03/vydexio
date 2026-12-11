@@ -21,9 +21,10 @@ palette confirmed on `PAGE 02 — Design System` frame `3:39`. Values are normat
 | `--color-warning` | `#F4B860` | `Warning` | Paused / estimate / caution |
 | `--color-error` | `#F16C75` | `Error` + `Danger` button | Failed badge, destructive actions |
 
-Observed one-off pairs in design context (`#29394A`, `#2B2947`, `#33433D`) appear to be badge/status tints.
-Before implementation, confirm their names via `get_variable_defs` on the Badge component (`3:101`); until then they
-are **not** tokens and must not be hardcoded without a recorded decision.
+Observed one-off pairs in design context (`#29394A`, `#2B2947`, `#33433D`) appeared to be badge/status tints.
+**Resolved in Sprint 3:** the Badge component (`3:114`) draws a flat `Elevated` pill and colours only the label and
+dot — `Hover` for Downloading/Coming soon, `Success`, `Warning`, `Error`, `Secondary` for the rest. The one-off pairs
+are **not** tokens and are not used. Do not hardcode them without a recorded decision.
 
 **Light theme:** frames exist (`3:5331` "1280×800 · macOS · Light", `3:9844` "Overview light", `3:13044` "Settings light")
 but **no light-mode variables were exposed**. This is a documented gap — see `FIGMA_AUDIT.md` → Gaps. MVP ships dark
@@ -56,7 +57,11 @@ Weights: 400 (Regular) dominates, 500 (Medium) for labels, 600 (SemiBold) for bu
 **Verified at implementation (Sprint 2):** Page title is 14px/600 (`3:344`); nav labels are 14px/500 (`3:292`);
 the wordmark is 19px/700 (`3:289`); the WORKSPACE overline is 10px/600 (`3:291`); storage summary title 12px/500 and
 meta 11px/400 (`3:333`/`3:334`); guest profile 12px/500 + 10px/400 (`3:340`/`3:341`); status bar 10px/600 + 10px/400
-(`3:366`/`3:367`). The 13px token is unused by the shell; button and badge text sizes are measured in Sprint 3.
+(`3:366`/`3:367`).
+
+**Verified at implementation (Sprint 3):** Button labels are 13px/600 (`3:84`–`3:92`); Select text is 13px/400
+(`3:221`); Badge labels are 12px/500 (`3:114`). Input text is 14px/400 (`3:95`), matching Body. The 13px token is
+therefore in active use by Button and Select, and the 12px token by Badge.
 
 ## Spacing
 
@@ -97,10 +102,15 @@ Any deviation must be replaced with the real Figma values before Milestone 2 sig
 
 ## Iconography
 
-20 outline icons, 24×24 bounding boxes, 1.5–2px stroke, `currentColor`:
-`home, plus, download, history, library, settings, user, folder, search, bell, sun, more, play, pause, check, x, arrow,
-link, music, grid` (+ `warning, refresh, trash, file, chevron, copy, list, shield` used in states).
-Export as SVG from Figma with `stroke` preserved; never redraw.
+**28** outline icons, 24×24 viewBox, 1.7px stroke, emitted with `stroke="currentColor"` at module scope:
+
+`arrow, bell, check, chevron, copy, download, file, folder, grid, history, home, library, link, list, menu-more,
+music, pause, play, plus, refresh, search, settings, shield, sun, trash, user, warning, x`
+
+The Figma exports hardcode `stroke="#9DA5B5"` and carry an inline `style` attribute; `Icon` rewrites both once so
+Tailwind colour utilities work and the strict CSP (`style-src 'self'`) stays valid. Export as SVG from Figma with
+`stroke` preserved; never redraw. The `link` export contains a fixed `clipPath id` — harmless, noted in
+`COMPONENT_CATALOG.md`.
 
 ## Tailwind v4 mapping
 
@@ -130,5 +140,7 @@ Export as SVG from Figma with `stroke` preserved; never redraw.
 }
 ```
 
-Tailwind v4 generates `bg-background`, `text-text-secondary`, `gap-4`, `rounded-lg` from these. A drift check
-(`scripts/verify-tokens.ts`) compares this file against this document in CI.
+Tailwind v4 generates `bg-background`, `text-text-secondary`, `gap-4`, `rounded-lg` from these. `src/styles/tokens.css`
+is the implementation copy; keep the two in sync. There is **no automated drift check yet** — a
+`scripts/verify-tokens.ts` comparison remains a future hardening task, and until it exists a mismatch is a review
+defect.

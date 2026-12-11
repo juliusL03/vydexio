@@ -1,5 +1,5 @@
-import type { IconName } from "@/components/ui/Icon";
-import { Icon } from "@/components/ui/Icon";
+import type { IconName } from "@/components/ui/icon/Icon";
+import { Icon } from "@/components/ui/icon/Icon";
 
 type IconButtonProps = {
   readonly label: string;

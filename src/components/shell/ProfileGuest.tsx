@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Icon } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/icon/Icon";
 
 /** Guest profile `3:335`: 192×56, 24px icon, 16px gap, 12px/10px type. */
 export function ProfileGuest() {

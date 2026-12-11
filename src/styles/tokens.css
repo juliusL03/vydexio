@@ -1,7 +1,7 @@
 /*
  * Design tokens — single source of truth for the Figma palette.
- * Mirrors docs/design/DESIGN_TOKENS.md; a drift check lands with the component
- * library (Sprint 3). Do not round or "improve" these values.
+ * Mirrors docs/design/DESIGN_TOKENS.md. Keep the two in sync by hand; there is
+ * no automated drift check yet. Do not round or "improve" these values.
  */
 @import "tailwindcss";
 

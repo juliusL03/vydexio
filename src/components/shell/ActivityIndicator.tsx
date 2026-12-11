@@ -1,4 +1,4 @@
-import { Icon } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/icon/Icon";
 
 type ActivityIndicatorProps = {
   readonly activeDownloads?: number | undefined;

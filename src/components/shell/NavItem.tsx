@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from "react";
 import { NavLink } from "react-router-dom";
-import { Icon } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/icon/Icon";
 import type { NavItem as NavItemModel } from "./navigation";
 
 type NavItemProps = {

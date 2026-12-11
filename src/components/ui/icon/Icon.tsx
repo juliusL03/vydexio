@@ -1,32 +1,67 @@
+import arrow from "@/assets/icons/arrow.svg?raw";
 import bell from "@/assets/icons/bell.svg?raw";
+import check from "@/assets/icons/check.svg?raw";
+import chevron from "@/assets/icons/chevron.svg?raw";
+import copy from "@/assets/icons/copy.svg?raw";
 import download from "@/assets/icons/download.svg?raw";
+import file from "@/assets/icons/file.svg?raw";
 import folder from "@/assets/icons/folder.svg?raw";
+import grid from "@/assets/icons/grid.svg?raw";
 import history from "@/assets/icons/history.svg?raw";
 import home from "@/assets/icons/home.svg?raw";
 import library from "@/assets/icons/library.svg?raw";
+import link from "@/assets/icons/link.svg?raw";
+import list from "@/assets/icons/list.svg?raw";
+import menuMore from "@/assets/icons/menu-more.svg?raw";
+import music from "@/assets/icons/music.svg?raw";
+import pause from "@/assets/icons/pause.svg?raw";
+import play from "@/assets/icons/play.svg?raw";
 import plus from "@/assets/icons/plus.svg?raw";
+import refresh from "@/assets/icons/refresh.svg?raw";
+import search from "@/assets/icons/search.svg?raw";
 import settings from "@/assets/icons/settings.svg?raw";
+import shield from "@/assets/icons/shield.svg?raw";
 import sun from "@/assets/icons/sun.svg?raw";
+import trash from "@/assets/icons/trash.svg?raw";
 import user from "@/assets/icons/user.svg?raw";
+import warning from "@/assets/icons/warning.svg?raw";
+import x from "@/assets/icons/x.svg?raw";
 
 /**
- * Icons exported from Figma (`3:116`–`3:173`), never redrawn.
- *
- * The exports hardcode `stroke="#9DA5B5"` and carry an inline `style` attribute.
- * Rewriting them once at module scope lets Tailwind drive the colour through
- * `currentColor` and keeps the strict CSP (`style-src 'self'`) happy.
+ * Every outline icon exported from `PAGE 02 — Design System` (`3:115`), never
+ * redrawn. The exports hardcode `stroke="#9DA5B5"` and carry an inline `style`
+ * attribute; rewriting them once at module scope lets Tailwind drive the colour
+ * through `currentColor` and keeps the strict CSP (`style-src 'self'`) happy.
  */
 const sources = {
+  arrow,
   bell,
+  check,
+  chevron,
+  copy,
   download,
+  file,
   folder,
+  grid,
   history,
   home,
   library,
+  link,
+  list,
+  "menu-more": menuMore,
+  music,
+  pause,
+  play,
   plus,
+  refresh,
+  search,
   settings,
+  shield,
   sun,
+  trash,
   user,
+  warning,
+  x,
 } as const;
 
 export type IconName = keyof typeof sources;
