@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
 
@@ -23,6 +24,10 @@ describe("Component gallery", () => {
       "Checkbox",
       "Tooltip",
       "ProgressBar",
+      "Dialog",
+      "Toast",
+      "Menus",
+      "EmptyState",
     ]) {
       expect(screen.getByRole("heading", { level: 3, name: section })).toBeInTheDocument();
     }
@@ -44,5 +49,15 @@ describe("Component gallery", () => {
     }
 
     expect(screen.getAllByRole("progressbar")).toHaveLength(3);
+  });
+
+  it("opens a designed dialog from the gallery", async () => {
+    window.location.hash = "#/dev/components";
+    render(<App />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel download" }));
+
+    expect(screen.getByRole("dialog", { name: "Cancel this download?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep downloading" })).toHaveFocus();
   });
 });

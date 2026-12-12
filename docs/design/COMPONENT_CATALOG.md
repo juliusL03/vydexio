@@ -57,7 +57,7 @@ must be revisited when a designed screen introduces them.
 | `MediaThumb` | `Media preview / …` nodes | 16:9 (video), 1:1 (audio); placeholder for missing |
 | `FileMeta` | `3:457`-class nodes | "24.8 MB · 1080p · 00:42" |
 | `Table` | `3:3015` | Sticky header, sortable columns, zebra-free, 1px row borders |
-| `EmptyState` | `3:4472`, `3:4687` | Icon, one-line explanation, single CTA |
+| `EmptyState` | `3:4679` (History), `3:4885` (Library) | Icon, one-line explanation, single CTA |
 | `Skeleton` | not designed | Use sparingly; prefer real layout with muted placeholders |
 | `StatCard` | Overview "Download summary" `3:1255` | Label + value + delta; 3 across |
 
@@ -74,11 +74,25 @@ must be revisited when a designed screen introduces them.
 | `FailedDialog` | `3:4997` | 480×261 | Error reason + retry |
 | `UpdateDialog` | `3:5014` | 480×261 | Version notes + restart |
 | `RestrictionDialog` | `3:5031` | 480×261 | Permission/source restriction; no bypass affordance |
-| `Toast` | `3:5048` | ~440×194 board | 4 s auto-dismiss, max 3 |
+| `Toast` | `3:5051` (+ `3:5062`, `3:5073`) | 448×76 | 4 s auto-dismiss, max 3, tone-coloured title |
 | `FileActionsMenu` | `3:5084` | 280×234 | Reveal, open, rename?, delete |
-| `DateSortMenu` | `3:10112` | 280×380 | History sort/filter |
-| `QueueActionsMenu` | `3:10127` | 264×268 | Clear, pause all, resume all |
+| `DateSortMenu` | `3:10112` | 280×380 | History sort/filter (7 options) |
+| `QueueActionsMenu` | `3:10127` | 264×268 | Pause, resume, cancel, retry, remove (5 options) |
 | `PreferenceOptions` | `3:13215` | 300×356 | Settings value pickers |
+
+**Measured (Sprint 4):** Dialog root is `Surface`, 1px `Border`, 16px radius, 32px padding, 16px gap; title 22px/600,
+body 14px `Secondary`, heading icon 32, close 18px inside a 24px box. Actions are 176px (secondary) and 208px
+(primary/danger). Toast card: 448×76, 12px radius, 16px padding, 24px icon, 13px/600 tone title, 12px `Secondary`
+body, 16px dismiss inside a 20px box. File menu rows are 40px; date/queue rows are 36px. Empty states are `Surface`
+with a 1px `Border`, 12px radius, `px-6 py-36`, 40px icon, 24px/600 title, 14px `Secondary` body, and an optional
+176×40 primary action. Eight real dialog frames exist (`3:4907`–`3:5031`); the design-system board `3:242` supplies
+the Information (`3:232`) and Destructive (`3:237`) types, so the brief's "9 dialogs" is a count discrepancy.
+
+**Rules** — destructive dialogs focus the safe action (`Keep downloading` / `Keep file`) via `initialFocusRef`; all
+other dialogs focus the panel. Dialogs portal to `document.body`, trap Tab/Shift+Tab, close on Escape/scrim/close,
+restore the opener's focus and set `body.vy-modal-open`. Menus support Arrow/Home/End, close on Escape/Tab/outside
+pointerdown and return focus to the trigger. Toast placement (bottom-right), the 4 s timer and the 3-toast cap are
+inferred product choices — there is no interactive prototype.
 
 ## Dependency order for Milestone 2
 
@@ -87,7 +101,7 @@ Icon → Badge → Button → Input → Switch/Checkbox/Select → ProgressBar �
   → PageTitle → IconButton → ActivityIndicator → NavItem → NavGroup
   → StorageSummary → ProfileGuest → Sidebar → WindowHeader → LocalStatusBar → AppShell
   → MediaThumb → MediaRow/MediaCard → Table → EmptyState → StatCard
-  → Dialog (+9 variants) → Toast → menus
+  → Dialog (+8 designed dialogs) → Menu (3 composed) → Toast → EmptyState
 ```
 
 ## Conventions

@@ -38,6 +38,11 @@
     outline-offset: 2px;
   }
 
+  /* Applied by the Dialog primitive while a modal is open (no inline styles, CSP-safe). */
+  body.vy-modal-open {
+    overflow: hidden;
+  }
+
   /* Thin scrollbars that never reserve layout width (DESIGN_SYSTEM §2). */
   * {
     scrollbar-width: thin;

@@ -2,8 +2,8 @@
 
 > Update at the end of every milestone. Keep it short and current.
 
-**Last updated:** 2026-12-11
-**Phase:** **Sprint 3 complete** (UI primitives, M2) · Sprint 4 next
+**Last updated:** 2026-12-12
+**Phase:** **Sprint 4 complete** (overlays and feedback, M2) · Sprint 5 next
 
 ## Figma access
 
@@ -11,8 +11,8 @@
 |---|---|
 | MCP server | `figma` → `https://mcp.figma.com/mcp`, configured in project `opencode.json` |
 | Auth | `whoami` — `julius legaspi`, Team plan, **Full** seat, `code_layers_enabled: true` |
-| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0) and `9f79f9ca-…` (Sprint 3) |
-| Pages | 8 · **108 top-level frames** · 8 real screens · 9 dialogs |
+| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0), `9f79f9ca-…` (Sprints 3–4) |
+| Pages | 8 · **108 top-level frames** · 8 real screens · 8 dialog frames (the brief said 9 — see Sprint 4 notes) |
 | Writes | None. The file was not modified. |
 
 ## Completed documentation
@@ -48,6 +48,14 @@ behaviour exists yet; the activity count and engine copy are presentational unti
 `ProgressBar`, each with state tests. A dev-only `/dev/components` gallery renders the palette, type scale and every
 variant; `import.meta.env.DEV` lets Rollup drop the page from production builds. No page uses the primitives yet —
 Sprint 4 adds overlays and feedback, then Sprint 5 begins composing screens.
+
+**Milestone 2 — Sprint 4 complete (2026-12-12).** Overlays and feedback now exist: a `Dialog` primitive (portal,
+Tab trap, Escape/scrim/close, focus restore, scroll lock), the eight designed dialogs with verbatim Figma copy, a
+`ToastProvider`/`useToast` queue (max 3, 4 s, dismiss, polite live region), an anchored `Menu`/`MenuItem` with
+Arrow/Home/End keyboard navigation, the three composed menus (file actions, date & sort, queue actions), and the
+measured `EmptyState` panel. Destructive dialogs default focus to the safe action. All are exercised in the
+`/dev/components` gallery and in tests. The brief's "9 dialogs" is a count discrepancy: `PAGE 04` has eight real
+dialog frames; the design-system board adds the Information/Destructive types only.
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
@@ -100,6 +108,25 @@ Sprint 4 adds overlays and feedback, then Sprint 5 begins composing screens.
 | Progress styling | `.vy-progress` in `@layer components` (`global.css`) — native `<progress>`, no inline styles, CSP intact |
 | Dependencies | **No new runtime packages.** No `class-variance-authority`; variants are typed records + `cx()` |
 
+## Sprint 4 evidence (verified)
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | pass (`tsc --noEmit`, TS 6 strict) |
+| `pnpm lint` | pass (ESLint 10, zero warnings) |
+| `pnpm test` | pass — **78/78 across 16 files** (Sprint 3 primitives + Dialog, Dialogs, Menu, Toast, EmptyState, gallery) |
+| `pnpm build` | pass — Vite 8 production build (CSS **27.81 kB** gzip 6.52, JS **302.29 kB** gzip 93.30) |
+| Gallery exclusion | Dialog/Toast/Menu/EmptyState gallery copy is **absent** from `dist/assets/*.js`; only route-title strings remain |
+| `cargo fmt -- --check` | pass |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| Dialog | `src/components/ui/dialog/Dialog.tsx` — portals to `document.body`, Tab/Shift+Tab trap, Escape/scrim/close, focus restore, `body.vy-modal-open` scroll lock |
+| Designed dialogs | `src/components/dialogs/Dialogs.tsx` — eight frames (`3:4907`, `3:4924`, `3:4941`, `3:4963`, `3:4980`, `3:4997`, `3:5014`, `3:5031`) with copy read verbatim |
+| Menus | `src/components/ui/menu/Menu.tsx` + `src/components/menus/Menus.tsx` — Arrow/Home/End, Escape/Tab/outside close, focus returned to trigger |
+| Toasts | `src/components/ui/toast/Toast.tsx` + `toast-context.ts` — max 3 (oldest dropped), 4 s auto-dismiss, manual dismiss, `aria-live="polite"` |
+| Empty state | `src/components/ui/empty-state/EmptyState.tsx` — 12px radius, `px-6 py-36`, 40px icon, 24px/600 title, optional 176×40 action |
+| New tokens | `--text-dialog-title` 22px, `--text-empty-title` 24px, `--radius-dialog` 16px; `Icon` sizes 32/40 |
+| Dependencies | **No new runtime packages.** |
+
 ## Environment — verified 2026-12-09
 
 | Tool | Version | Source |
@@ -125,7 +152,8 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 | 1 | Pixel-level Figma verification not done | Milestone 2 sign-off needs a human/image-capable pass | Design review |
 | 2 | Disk free ~20 GiB; Rust `target/` is large | Local release builds may run out of space | Dev env — `cargo clean` between milestones |
 | 3 | Windows still uses native decorations while the header draws the designed cluster | Duplicate caption buttons until the S17 packaging pass | Sprint 17 |
-| 4 | `Checkbox` and `Tooltip` are inferred (no Figma node) | Visual drift risk when a designed screen first uses them | Sprint 4/9 review |
+| 4 | `Checkbox` and `Tooltip` are inferred (no Figma node) | Visual drift risk when a designed screen first uses them | Sprint 5/9 review |
+| 5 | Overlay/menu keyboard behaviour is inferred (no prototype) | Interaction may differ from the intended design | Manual review |
 
 ## Known limitations of the audit
 
@@ -149,9 +177,9 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Sprint 4 — overlays and feedback (M2).** `Dialog` primitive (focus trap, restore, `Esc`, scrim), the 9 dialogs
-   with copy read verbatim from Figma, the `Toast` queue (max 3, 4 s, dismiss, `aria-live`), the three menus
-   (`FileActionsMenu` 280×234, `DateSortMenu` 280×380, `QueueActionsMenu` 264×268), and `EmptyState`.
-2. Sprint 3 evidence is recorded above; commit and push it, then confirm the `ci` workflow stays green.
+1. **Sprint 5 — data display (M2).** `MediaThumb` (16:9 video, 1:1 audio, placeholder, missing), `MediaRow` +
+   `MediaCard`, `Table` (sticky header, sortable columns, cursor-paging slots), `StatCard`, `ViewToggle`, and
+   `Skeleton`.
+2. Sprint 4 evidence is recorded above; commit and push it, then confirm the `ci` workflow stays green.
 3. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~20 GiB free.
 4. Before Milestone 2 sign-off, do a human/image-capable pixel pass against the Figma frames (see Known limitations).

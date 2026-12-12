@@ -74,7 +74,7 @@ printf '  %-8s %s\n' "routes" \
   "#/  #/new-download  #/queue  #/history  #/library  #/settings  #/account"
 printf '  %-8s %s\n' "gallery" "#/dev/components (development only)"
 printf '  %-8s %s\n' "try" "Tab + Arrow keys in the sidebar, Space opens a row"
-printf '  %-8s %s\n' "next" "Sprint 3 replaces the placeholder bodies; buttons are inert for now"
+printf '  %-8s %s\n' "next" "overlays/menus/toasts are in #/dev/components; page bodies stay placeholders"
 printf '  %-8s %s\n\n' "stop" "Ctrl-C"
 
 # --- Run -------------------------------------------------------------------

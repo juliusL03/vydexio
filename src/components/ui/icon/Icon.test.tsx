@@ -75,5 +75,11 @@ describe("Icon", () => {
 
     rerender(<Icon name="home" />);
     expect(container.firstElementChild).toHaveClass("size-6");
+
+    rerender(<Icon name="home" size={32} />);
+    expect(container.firstElementChild).toHaveClass("size-8");
+
+    rerender(<Icon name="home" size={40} />);
+    expect(container.firstElementChild).toHaveClass("size-10");
   });
 });

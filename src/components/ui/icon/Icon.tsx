@@ -77,12 +77,14 @@ const markup = Object.fromEntries(
   Object.entries(sources).map(([name, svg]) => [name, normalize(svg)]),
 ) as Record<IconName, string>;
 
-/** The measured design only uses 16, 18, 20 and 24px icons. */
+/** The measured design only uses 16, 18, 20, 24, 32 and 40px icons. */
 const sizeClasses = {
   16: "size-4",
   18: "size-[18px]",
   20: "size-5",
   24: "size-6",
+  32: "size-8",
+  40: "size-10",
 } as const;
 
 type IconProps = {

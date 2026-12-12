@@ -1,5 +1,6 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/shell/AppShell";
+import { ToastProvider } from "@/components/ui/toast/Toast";
 import { AccountLicensePage } from "@/routes/account-license";
 import { ComponentGalleryPage } from "@/routes/dev-components";
 import { DownloadHistoryPage } from "@/routes/download-history";
@@ -17,22 +18,24 @@ import { SettingsPage } from "@/routes/settings";
 export function App() {
   return (
     <HashRouter>
-      <AppShell>
-        <Routes>
-          <Route path="/" element={<OverviewPage />} />
-          <Route path="/new-download" element={<NewDownloadPage />} />
-          <Route path="/queue" element={<DownloadQueuePage />} />
-          <Route path="/history" element={<DownloadHistoryPage />} />
-          <Route path="/library" element={<MediaLibraryPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/account" element={<AccountLicensePage />} />
-          <Route path="/pricing" element={<FuturePricingPage />} />
-          {import.meta.env.DEV && (
-            <Route path="/dev/components" element={<ComponentGalleryPage />} />
-          )}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AppShell>
+      <ToastProvider>
+        <AppShell>
+          <Routes>
+            <Route path="/" element={<OverviewPage />} />
+            <Route path="/new-download" element={<NewDownloadPage />} />
+            <Route path="/queue" element={<DownloadQueuePage />} />
+            <Route path="/history" element={<DownloadHistoryPage />} />
+            <Route path="/library" element={<MediaLibraryPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/account" element={<AccountLicensePage />} />
+            <Route path="/pricing" element={<FuturePricingPage />} />
+            {import.meta.env.DEV && (
+              <Route path="/dev/components" element={<ComponentGalleryPage />} />
+            )}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </AppShell>
+      </ToastProvider>
     </HashRouter>
   );
 }

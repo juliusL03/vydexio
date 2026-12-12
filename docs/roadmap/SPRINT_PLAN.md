@@ -188,19 +188,39 @@ global 2px `Primary` outline for other controls. Pixel-level verification still 
 
 ---
 
-### Sprint 4 — Overlays and feedback (M2)
+### Sprint 4 — Overlays and feedback (M2) — **CLOSED 2026-12-12**
 
 **Goal:** blocking decisions and transient feedback behave correctly.
 
-- [ ] `Dialog` primitive: focus trap, restore, `Esc`, scrim per design
-- [ ] 9 dialogs scaffolded with real copy from their frames (`3:4907` … `3:5031`)
-- [ ] `Toast` system: queue, max 3, 4 s, dismiss, `aria-live`
-- [ ] `FileActionsMenu` (280×234), `DateSortMenu` (280×380), `QueueActionsMenu` (264×268)
-- [ ] `EmptyState` component (used by 3 screens later)
-- [ ] Destructive-action focus defaults to the safe choice
+- [x] `Dialog` primitive: focus trap, restore, `Esc`, scrim per design
+- [x] 8 designed dialogs with verbatim copy from their frames (`3:4907` … `3:5031`; see deviation 1)
+- [x] `Toast` system: queue, max 3, 4 s, dismiss, `aria-live`
+- [x] `FileActionsMenu` (280×234), `DateSortMenu` (280×380), `QueueActionsMenu` (264×268)
+- [x] `EmptyState` component (used by 3 screens later)
+- [x] Destructive-action focus defaults to the safe choice
 
-**Exit:** every dialog opens/closes via keyboard; destructive confirm never defaults to the destructive button.
-**Risk:** 9 dialogs is the largest copy-surface; read text verbatim from Figma, don't paraphrase.
+**Exit:** ✅ every dialog opens/closes via keyboard; destructive confirm never defaults to the destructive button.
+**Evidence:** `pnpm typecheck`, `pnpm lint` (zero warnings), `pnpm test` — **78/78 across 16 files**, `pnpm build`
+(gallery copy absent from `dist`), `cargo fmt --check`, `cargo clippy --all-targets -D warnings`.
+**Recorded deviations:**
+- The sprint brief says **9 dialogs**, but `PAGE 04` contains **8** dialog frames (`3:4907`, `3:4924`, `3:4941`,
+  `3:4963`, `3:4980`, `3:4997`, `3:5014`, `3:5031`). The design-system board `3:242` contributes the Information
+  (`3:232`) and Destructive (`3:237`) types, not additional real dialogs. All eight are implemented. Recheck the
+  inventory if a ninth frame appears.
+- `Dialog` portals to `document.body`, traps Tab/Shift+Tab, closes on Escape/scrim/close button, restores focus to the
+  opener, and locks page scroll with `body.vy-modal-open`. No prototype existed, so focus order is inferred.
+- Destructive dialogs (`3:4907`, `3:4924`) focus the safe action (`Keep downloading` / `Keep file`); all others focus
+  the panel. This is enforced with `initialFocusRef` and covered by tests.
+- `Toast` placement (bottom-right), the 4 s timer, the three-toast cap, and the polite live region are inferred — the
+  Figma board only specifies the card styling.
+- Menus open from their trigger and support ArrowUp/Down, Home/End, Escape/Tab and outside-pointer close with focus
+  restored to the trigger. `DateSortMenu` exposes its 7 options as a typed `onSelect` value; the menus are visually
+  composed from the 40px file-menu rows and the 36px date/queue rows.
+- `EmptyState` uses the measured 12px radius, `px-6 py-36`, 40px icon, 24px/600 title and optional 176×40 action.
+- New tokens: `--text-dialog-title` 22px, `--text-empty-title` 24px, `--radius-dialog` 16px; `Icon` gained 32px and
+  40px sizes.
+**Risk:** no interactive prototype exists for overlays or menus — keyboard behaviour is reasoned from the design and
+recorded above; pixel-level verification still needs a human/image-capable pass.
 
 ---
 

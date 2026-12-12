@@ -52,6 +52,9 @@ Measured size occurrences across the Overview frame and the component library:
 | 11px | Table headers, overlines | `--text-overline` |
 | 10px | Micro labels (design-system annotations) | `--text-micro` |
 
+**Added in Sprint 4:** `--text-dialog-title` 22px (dialog titles) and `--text-empty-title` 24px (empty-state
+titles), both with 1.5 leading.
+
 Weights: 400 (Regular) dominates, 500 (Medium) for labels, 600 (SemiBold) for buttons and headings, 700 (Bold) sparingly.
 
 **Verified at implementation (Sprint 2):** Page title is 14px/600 (`3:344`); nav labels are 14px/500 (`3:292`);
@@ -85,7 +88,8 @@ Figma exposes `Radius/8`. Observed larger radius on cards is **12px**.
 |---|---|---|
 | `--radius-sm` | 6px | Badges, small chips (verify) |
 | `--radius-md` | 8px | Buttons, inputs, nav rows |
-| `--radius-lg` | 12px | Cards, panels, media tiles |
+| `--radius-lg` | 12px | Cards, panels, media tiles, menus, toasts |
+| `--radius-dialog` | 16px | Dialogs (added in Sprint 4) |
 | `--radius-full` | 999px | Avatars, pills |
 
 ## Elevation
@@ -110,7 +114,8 @@ music, pause, play, plus, refresh, search, settings, shield, sun, trash, user, w
 The Figma exports hardcode `stroke="#9DA5B5"` and carry an inline `style` attribute; `Icon` rewrites both once so
 Tailwind colour utilities work and the strict CSP (`style-src 'self'`) stays valid. Export as SVG from Figma with
 `stroke` preserved; never redraw. The `link` export contains a fixed `clipPath id` — harmless, noted in
-`COMPONENT_CATALOG.md`.
+`COMPONENT_CATALOG.md`. Supported sizes are 16, 18, 20, 24 (default), 32 and 40px; Sprint 4 added 32/40 for dialog
+headings and empty states.
 
 ## Tailwind v4 mapping
 
@@ -136,7 +141,7 @@ Tailwind colour utilities work and the strict CSP (`style-src 'self'`) stays val
   --spacing-1: 4px;  --spacing-2: 8px;  --spacing-3: 12px;
   --spacing-4: 16px; --spacing-6: 24px; --spacing-8: 32px;
 
-  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px;
+  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-dialog: 16px;
 }
 ```
 

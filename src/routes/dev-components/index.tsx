@@ -1,12 +1,25 @@
 import { useState, type ReactNode } from "react";
+import {
+  ChangeDownloadFolderDialog,
+  ConfirmCancelDownloadDialog,
+  ConfirmDeleteFileDialog,
+  DownloadCompletedDialog,
+  DownloadFailedDialog,
+  SourceRestrictionDialog,
+  UnsupportedLinkDialog,
+  UpdateAvailableDialog,
+} from "@/components/dialogs/Dialogs";
+import { DateSortMenu, FileActionsMenu, QueueActionsMenu } from "@/components/menus/Menus";
 import { Badge } from "@/components/ui/badge/Badge";
 import { Button } from "@/components/ui/button/Button";
 import { Checkbox } from "@/components/ui/checkbox/Checkbox";
+import { EmptyState } from "@/components/ui/empty-state/EmptyState";
 import { Icon, type IconName } from "@/components/ui/icon/Icon";
 import { Input } from "@/components/ui/input/Input";
 import { ProgressBar } from "@/components/ui/progress/ProgressBar";
 import { Select } from "@/components/ui/select/Select";
 import { Switch } from "@/components/ui/switch/Switch";
+import { useToast } from "@/components/ui/toast/toast-context";
 import { Tooltip } from "@/components/ui/tooltip/Tooltip";
 
 const ICONS: readonly IconName[] = [
@@ -76,9 +89,29 @@ function Section({
   );
 }
 
+type DialogKey =
+  "cancel" | "delete" | "folder" | "unsupported" | "completed" | "failed" | "update" | "restricted";
+
+const DIALOGS: ReadonlyArray<readonly [DialogKey, string]> = [
+  ["cancel", "Cancel download"],
+  ["delete", "Delete file"],
+  ["folder", "Change folder"],
+  ["unsupported", "Unsupported link"],
+  ["completed", "Download completed"],
+  ["failed", "Download failed"],
+  ["update", "Update available"],
+  ["restricted", "Source restriction"],
+];
+
 /** Dev-only gallery (`#/dev/components`). Rendered by `App` in development only. */
 export function ComponentGalleryPage() {
   const [switchOn, setSwitchOn] = useState(true);
+  const [dialog, setDialog] = useState<DialogKey | null>(null);
+  const { toast } = useToast();
+
+  const closeDialog = () => {
+    setDialog(null);
+  };
 
   return (
     <div className="flex flex-col gap-6 pb-8">
@@ -278,6 +311,124 @@ export function ComponentGalleryPage() {
           </div>
         </div>
       </Section>
+      <Section
+        note="480×auto from 3:4907–3:5031: Surface panel, Border, 16px radius, 22px/600 title. Esc, scrim and Tab are trapped; destructive dialogs focus the safe button."
+        title="Dialog"
+      >
+        <div className="flex flex-wrap gap-3">
+          {DIALOGS.map(([key, label]) => (
+            <Button
+              key={key}
+              onClick={() => {
+                setDialog(key);
+              }}
+              variant="secondary"
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        note="448×76 from 3:5051: Surface, Border, 12px radius, 13px/600 tone title + 12px body. Max 3, auto-dismiss after 4s, polite live region."
+        title="Toast"
+      >
+        <div className="flex flex-wrap gap-3">
+          <Button
+            onClick={() => {
+              toast({
+                title: "Download completed",
+                description: "Alpine escape.mp4 is ready.",
+                tone: "success",
+              });
+            }}
+            variant="secondary"
+          >
+            Success toast
+          </Button>
+          <Button
+            onClick={() => {
+              toast({
+                title: "Folder updated",
+                description: "New files save to Movies/VYDEXIO.",
+                tone: "info",
+                icon: "folder",
+              });
+            }}
+            variant="secondary"
+          >
+            Info toast
+          </Button>
+          <Button
+            onClick={() => {
+              toast({
+                title: "Couldn’t connect",
+                description: "Check your connection and retry.",
+                tone: "warning",
+              });
+            }}
+            variant="secondary"
+          >
+            Warning toast
+          </Button>
+        </div>
+      </Section>
+
+      <Section
+        note="3:5084 (280×234), 3:10112 (280×380) and 3:10127 (264×268). Elevated surface, Arrow keys/Home/End, Esc and outside click close."
+        title="Menus"
+      >
+        <div className="flex flex-wrap items-start gap-4">
+          <FileActionsMenu
+            onDeleteFile={() => {
+              toast({ title: "Delete local file…", tone: "danger" });
+            }}
+            trigger={<Button variant="secondary">File actions</Button>}
+          />
+          <DateSortMenu
+            onSelect={(option) => {
+              toast({ title: `Sort: ${option}`, tone: "info" });
+            }}
+            trigger={<Button variant="secondary">Date &amp; sort</Button>}
+          />
+          <QueueActionsMenu
+            onCancel={() => {
+              setDialog("cancel");
+            }}
+            trigger={<Button variant="secondary">Queue actions</Button>}
+          />
+        </div>
+      </Section>
+
+      <Section
+        note="3:4679 and 3:4885: Surface panel, 40px icon, 24px/600 title, 14px body, optional 176×40 action."
+        title="EmptyState"
+      >
+        <div className="grid gap-6 xl:grid-cols-2">
+          <EmptyState
+            actionLabel="Start a download"
+            description="Completed downloads will appear here, ready to find again."
+            icon="history"
+            title="No downloads yet"
+          />
+          <EmptyState
+            actionLabel="New Download"
+            description="Downloaded media will appear here. All files stay on this device."
+            icon="library"
+            title="Your library is ready to grow"
+          />
+        </div>
+      </Section>
+
+      <ConfirmCancelDownloadDialog onClose={closeDialog} open={dialog === "cancel"} />
+      <ConfirmDeleteFileDialog onClose={closeDialog} open={dialog === "delete"} />
+      <ChangeDownloadFolderDialog onClose={closeDialog} open={dialog === "folder"} />
+      <UnsupportedLinkDialog onClose={closeDialog} open={dialog === "unsupported"} />
+      <DownloadCompletedDialog onClose={closeDialog} open={dialog === "completed"} />
+      <DownloadFailedDialog onClose={closeDialog} open={dialog === "failed"} />
+      <UpdateAvailableDialog onClose={closeDialog} open={dialog === "update"} />
+      <SourceRestrictionDialog onClose={closeDialog} open={dialog === "restricted"} />
     </div>
   );
 }

@@ -3,6 +3,40 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 4 closed (2026-12-12)
+
+### Added
+- `Dialog` primitive (`src/components/ui/dialog/Dialog.tsx`): renders through a portal on `document.body`, traps
+  Tab/Shift+Tab, closes on Escape/scrim/close button, restores focus to the opener and locks page scroll with the
+  `body.vy-modal-open` class. Supports an `initialFocusRef` so destructive dialogs focus the safe action.
+- Eight designed dialogs (`src/components/dialogs/Dialogs.tsx`) with copy read verbatim from Figma: cancel download
+  (`3:4907`), delete local file (`3:4924`), change download folder (`3:4941`), unsupported link (`3:4963`), download
+  completed (`3:4980`), download failed (`3:4997`), update available (`3:5014`), source restriction (`3:5031`).
+- `Menu`/`MenuItem` primitive plus `FileActionsMenu` (280×234), `DateSortMenu` (280×380) and `QueueActionsMenu`
+  (264×268). ArrowUp/Down, Home/End, Escape/Tab and outside-pointer close; focus returns to the trigger.
+- `ToastProvider`/`useToast` with a separate `toast-context.ts`: four tones, max three toasts (oldest dropped), 4 s
+  auto-dismiss, manual dismiss and a polite live region.
+- `EmptyState` panel matching `3:4679`/`3:4885`: 12px radius, `px-6 py-36`, 40px icon, 24px/600 title, one-line body
+  and an optional 176×40 primary action.
+- Tests for every new area: `Dialog`, `Dialogs`, `Menu` (including the three composed menus), `Toast`, `EmptyState`;
+  the gallery test now opens a designed dialog and checks the safe-action focus.
+
+### Changed
+- `App` wraps `AppShell` in `ToastProvider`; the dev gallery renders dialogs, toasts, menus and empty states.
+- `Icon` sizes extended with 32 (`size-8`) and 40 (`size-10`).
+- `src/styles/tokens.css`: `--text-dialog-title` 22px, `--text-empty-title` 24px, `--radius-dialog` 16px.
+- `src/styles/global.css`: `body.vy-modal-open` scroll lock.
+- `docs/design/COMPONENT_CATALOG.md` and `DESIGN_TOKENS.md` updated with Sprint 4 measured geometry and tokens.
+
+### Notes
+- Verified: `pnpm typecheck`, `pnpm lint` (**zero warnings**), `pnpm test` (**78/78**, 16 files), `pnpm build`
+  (CSS 27.81 kB, JS 302.29 kB), `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`.
+- Gallery exclusion re-proven: dialog/toast/menu/empty-state gallery copy is absent from `dist/assets/*.js`.
+- Count discrepancy recorded: the brief lists 9 dialogs, but `PAGE 04` has 8 dialog frames (`3:4907`–`3:5031`); the
+  design system (`3:242`) adds Information/Destructive types only. All eight real dialogs are implemented.
+- Overlay and menu keyboard behaviour is inferred (no interactive prototype); placement of toasts (bottom-right) and
+  the 4 s/3-toast limits are product choices recorded in `SPRINT_PLAN.md`.
+
 ## [Unreleased] — Sprint 3 closed (2026-12-11)
 
 ### Added
