@@ -52,14 +52,30 @@ must be revisited when a designed screen introduces them.
 
 | Component | Figma evidence | Notes |
 |---|---|---|
-| `MediaCard` | Library grid `3:3367` | Thumbnail, duration overlay, title, meta, hover actions menu |
-| `MediaRow` | Library list / History table `3:9223`, `3:3015` | Columns vary per page — same primitive, slot-driven |
-| `MediaThumb` | `Media preview / …` nodes | 16:9 (video), 1:1 (audio); placeholder for missing |
-| `FileMeta` | `3:457`-class nodes | "24.8 MB · 1080p · 00:42" |
-| `Table` | `3:3015` | Sticky header, sortable columns, zebra-free, 1px row borders |
+| `MediaCard` | Library grid `3:3369` | 370×242; 132px preview, 13px/500 title, 11px meta/date, hover-revealed menu |
+| `MediaRow` | History `3:9297`, Overview `3:1286` | Slot-driven; 80px comfortable / 44px compact; mirrors `Table` column widths |
+| `MediaThumb` | `3:3370` (card), `3:9298` (row) | `#29394A` fill, 8px radius; `fill`/`video`/`square`, duration chip, missing overlay |
+| `FileMeta` | `3:457`-class nodes | Rendered as text inside `MediaCard`/`MediaRow`; no standalone component |
+| `Table` | `3:3015` | 40px sticky header, ARIA table/grid roles, sortable columns, cursor-paging footer slot |
+| `ViewToggle` | `3:3350` / `3:3354` | Two 40×40 `Elevated` squares, 18px icons, 16px gap; selected state inferred |
 | `EmptyState` | `3:4679` (History), `3:4885` (Library) | Icon, one-line explanation, single CTA |
-| `Skeleton` | not designed | Use sparingly; prefer real layout with muted placeholders |
-| `StatCard` | Overview "Download summary" `3:1255` | Label + value + delta; 3 across |
+| `Skeleton` | not designed | Elevated fill + pulse for table/grid loading; composed by pages |
+| `StatCard` | Overview "Download summary" `3:1256` | 24px padding, 13px label + 18px icon, 30px/600 value, 12px caption |
+
+**Measured (Sprint 5):** Library card is 370.67×242 → `Surface`, 1px `Border`, 12px radius, 12px padding, 10px gap;
+the preview fills the content width at 132px tall (`h-33`) with an 8px radius and `#29394A`; the title row is 20px
+with an 18px menu glyph; meta/date are 11px `Secondary`; "Local file" is 10px `Success`. History row is 80px with a
+64×44 thumb, 16px gaps, a 1px top border, fixed data columns of 88/88/144/112px and a 40px actions cell; the header
+is 40px with 11px uppercase `Secondary` labels. The compact Overview row is 44px. Stat cards are 373.33×149 with
+16px between cards. View toggle squares are 40×40.
+
+**Rules** — `MediaRow` is the single row primitive for History (inside `Table`), Library list and Overview recents;
+`MediaCard` composes `MediaThumb`. `Table` uses ARIA table semantics (`table`/`columnheader`/`row`/`cell`) so the same
+row works in non-table lists; the History acceptance criteria explicitly allow equivalent grid roles. Sorting is
+presentational — the caller owns the data order. Header and row widths come from the same `TableColumn.className`
+through table context. `MediaThumb` uses exported icons as placeholders until cached artwork exists; the duration chip
+and missing overlay are inferred. `MediaCard` reveals actions on hover/focus per the page spec (the static frame shows
+them always). `ViewToggle`'s selected treatment and `Skeleton` are inferred — no frame draws them.
 
 ## Tier 3 — overlays and feedback
 

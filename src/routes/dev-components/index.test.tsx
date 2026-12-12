@@ -24,6 +24,13 @@ describe("Component gallery", () => {
       "Checkbox",
       "Tooltip",
       "ProgressBar",
+      "MediaThumb",
+      "MediaCard",
+      "MediaRow",
+      "Table",
+      "StatCard",
+      "ViewToggle",
+      "Skeleton",
       "Dialog",
       "Toast",
       "Menus",
@@ -49,6 +56,23 @@ describe("Component gallery", () => {
     }
 
     expect(screen.getAllByRole("progressbar")).toHaveLength(3);
+  });
+
+  it("sorts the history demo and switches the library view", async () => {
+    window.location.hash = "#/dev/components";
+    render(<App />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Size" }));
+    expect(screen.getByRole("columnheader", { name: "Size" })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "List view" }));
+    expect(screen.getByRole("button", { name: "List view" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("opens a designed dialog from the gallery", async () => {

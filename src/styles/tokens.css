@@ -12,6 +12,8 @@
   --color-surface: #1b202b;
   --color-elevated: #232a38;
   --color-border: #303747;
+  /* Media preview fill measured at 3:3370 / 3:9298 — not in the 13 semantic tokens. */
+  --color-thumb: #29394a;
   --color-primary: #7967f8;
   --color-primary-hover: #9385ff;
   --color-selection: #2a2545;

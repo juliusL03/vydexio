@@ -16,11 +16,18 @@ import { Checkbox } from "@/components/ui/checkbox/Checkbox";
 import { EmptyState } from "@/components/ui/empty-state/EmptyState";
 import { Icon, type IconName } from "@/components/ui/icon/Icon";
 import { Input } from "@/components/ui/input/Input";
+import { MediaCard } from "@/components/ui/media-card/MediaCard";
+import { MediaRow } from "@/components/ui/media-row/MediaRow";
+import { MediaThumb } from "@/components/ui/media-thumb/MediaThumb";
 import { ProgressBar } from "@/components/ui/progress/ProgressBar";
 import { Select } from "@/components/ui/select/Select";
+import { Skeleton } from "@/components/ui/skeleton/Skeleton";
+import { StatCard } from "@/components/ui/stat-card/StatCard";
 import { Switch } from "@/components/ui/switch/Switch";
+import { Table, type TableColumn, type TableSort } from "@/components/ui/table/Table";
 import { useToast } from "@/components/ui/toast/toast-context";
 import { Tooltip } from "@/components/ui/tooltip/Tooltip";
+import { ViewToggle, type ViewMode } from "@/components/ui/view-toggle/ViewToggle";
 
 const ICONS: readonly IconName[] = [
   "arrow",
@@ -103,10 +110,61 @@ const DIALOGS: ReadonlyArray<readonly [DialogKey, string]> = [
   ["restricted", "Source restriction"],
 ];
 
+const HISTORY_COLUMNS: readonly TableColumn[] = [
+  { key: "name", header: "File name", className: "flex-1" },
+  { key: "type", header: "Type", className: "w-22" },
+  { key: "size", header: "Size", className: "w-22", sortable: true },
+  { key: "downloaded", header: "Downloaded", className: "w-36", sortable: true },
+  { key: "status", header: "Status", className: "w-28" },
+];
+
+const HISTORY_ROWS = [
+  {
+    id: "alpine",
+    title: "Alpine escape — Official film.mp4",
+    type: "MP4 · 1080p",
+    size: "248 MB",
+    downloaded: "Today, 10:42",
+  },
+  {
+    id: "sound",
+    title: "Designing with sound.mp3",
+    type: "MP3 · 320 kbps",
+    size: "18.6 MB",
+    downloaded: "Today, 09:18",
+  },
+  {
+    id: "ocean",
+    title: "Ocean currents — Field notes.webm",
+    type: "WebM · 720p",
+    size: "124 MB",
+    downloaded: "Yesterday",
+  },
+] as const;
+
+/** 20px menu trigger used inside cards and table rows (Figma shows 18px glyph). */
+function RowMenu({ label }: { readonly label: string }) {
+  return (
+    <FileActionsMenu
+      trigger={
+        <button
+          aria-label={`Actions for ${label}`}
+          className="flex size-5 items-center justify-center rounded-sm text-text-secondary transition-colors hover:text-text"
+          type="button"
+        >
+          <Icon name="menu-more" size={18} />
+        </button>
+      }
+    />
+  );
+}
+
 /** Dev-only gallery (`#/dev/components`). Rendered by `App` in development only. */
 export function ComponentGalleryPage() {
   const [switchOn, setSwitchOn] = useState(true);
   const [dialog, setDialog] = useState<DialogKey | null>(null);
+  const [view, setView] = useState<ViewMode>("grid");
+  const [sort, setSort] = useState<TableSort>({ key: "downloaded", direction: "desc" });
   const { toast } = useToast();
 
   const closeDialog = () => {
@@ -311,6 +369,231 @@ export function ComponentGalleryPage() {
           </div>
         </div>
       </Section>
+      <Section
+        note="3:3370/3:9298: #29394A fill, 8px radius. 16:9 video, 1:1 audio, duration chip and a missing overlay."
+        title="MediaThumb"
+      >
+        <div className="flex flex-wrap items-end gap-6">
+          <div className="flex w-64 flex-col gap-2">
+            <MediaThumb iconSize={32} label="Alpine escape" ratio="video" />
+            <span className="text-caption text-text-secondary">Video · 16:9</span>
+          </div>
+          <div className="flex w-32 flex-col gap-2">
+            <MediaThumb iconSize={32} kind="audio" label="Designing with sound" ratio="square" />
+            <span className="text-caption text-text-secondary">Audio · 1:1</span>
+          </div>
+          <div className="flex w-64 flex-col gap-2">
+            <MediaThumb duration="24:18" iconSize={32} label="Ocean currents" ratio="video" />
+            <span className="text-caption text-text-secondary">Duration chip</span>
+          </div>
+          <div className="flex w-64 flex-col gap-2">
+            <MediaThumb iconSize={32} label="Missing file" missing ratio="video" />
+            <span className="text-caption text-text-secondary">Missing</span>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        note="3:3369: Surface, Border, 12px radius, 12px padding, 132px preview and a 20px hover-revealed menu."
+        title="MediaCard"
+      >
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <MediaCard
+            actions={<RowMenu label="Alpine escape.mp4" />}
+            date="Today, 10:42"
+            meta="MP4 · 1080p · 248 MB"
+            thumbnail={<MediaThumb className="h-33 w-full" iconSize={32} label="Alpine escape" />}
+            title="Alpine escape.mp4"
+          />
+          <MediaCard
+            actions={<RowMenu label="Designing with sound.mp3" />}
+            date="Today, 09:18"
+            meta="MP3 · 320 kbps · 18.6 MB"
+            thumbnail={
+              <MediaThumb
+                className="h-33 w-full"
+                iconSize={32}
+                kind="audio"
+                label="Designing with sound"
+              />
+            }
+            title="Designing with sound.mp3"
+          />
+          <MediaCard
+            actions={<RowMenu label="Ocean currents.webm" />}
+            date="Yesterday"
+            meta="WebM · 720p · 124 MB"
+            thumbnail={<MediaThumb className="h-33 w-full" iconSize={32} label="Ocean currents" />}
+            title="Ocean currents.webm"
+          />
+          <MediaCard
+            actions={<RowMenu label="Creative process.pdf" />}
+            date="Jun 10, 2026"
+            meta="PDF · Document · 4.2 MB"
+            status="Missing on disk"
+            statusTone="error"
+            thumbnail={
+              <MediaThumb
+                className="h-33 w-full"
+                iconSize={32}
+                kind="document"
+                label="Creative process"
+                missing
+              />
+            }
+            title="Creative process.pdf"
+          />
+        </div>
+      </Section>
+
+      <Section
+        note="3:1286 compact 44px rows; the comfortable 80px form is used inside Table below."
+        title="MediaRow"
+      >
+        <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface px-5">
+          <MediaRow
+            actions={<RowMenu label="Alpine escape" />}
+            size="compact"
+            subtitle="MP4 · 1080p · 248 MB · Today, 10:42"
+            thumbnail={<MediaThumb className="h-11 w-16" iconSize={20} label="Alpine escape" />}
+            title="Alpine escape — Official film.mp4"
+          />
+          <MediaRow
+            actions={<RowMenu label="Designing with sound" />}
+            size="compact"
+            subtitle="MP3 · 320 kbps · 18.6 MB · Today, 09:18"
+            thumbnail={
+              <MediaThumb
+                className="h-11 w-16"
+                iconSize={20}
+                kind="audio"
+                label="Designing with sound"
+              />
+            }
+            title="Designing with sound.mp3"
+          />
+        </div>
+      </Section>
+
+      <Section
+        note="3:3015: 40px sticky header, 11px overline labels, sortable Download/Size, 80px rows and a cursor-paging footer slot."
+        title="Table"
+      >
+        <Table
+          columns={HISTORY_COLUMNS}
+          footer={
+            <div className="flex items-center justify-between gap-4">
+              <span>Showing 3 of 124 downloads</span>
+              <Button variant="secondary">Load more</Button>
+            </div>
+          }
+          label="Download history"
+          onSortChange={setSort}
+          sort={sort}
+        >
+          {HISTORY_ROWS.map((row) => (
+            <MediaRow
+              actions={<RowMenu label={row.title} />}
+              columns={[
+                <span className="text-overline text-text-secondary" key="type">
+                  {row.type}
+                </span>,
+                <span className="text-overline text-text-secondary" key="size">
+                  {row.size}
+                </span>,
+                <span className="text-overline text-text-secondary" key="downloaded">
+                  {row.downloaded}
+                </span>,
+                <Badge key="status" status="completed" />,
+              ]}
+              key={row.id}
+              subtitle="~/Downloads/VYDEXIO"
+              thumbnail={<MediaThumb className="h-11 w-16" iconSize={20} label={row.title} />}
+              title={row.title}
+            />
+          ))}
+        </Table>
+      </Section>
+
+      <Section
+        note="3:1256: 24px padding, 13px label + 18px icon, 30px/600 tabular value, 12px caption."
+        title="StatCard"
+      >
+        <div className="grid gap-4 lg:grid-cols-3">
+          <StatCard
+            caption="18.4 GB saved to your device"
+            icon="download"
+            label="Total Downloads"
+            value={128}
+          />
+          <StatCard
+            caption="All files available locally"
+            icon="check"
+            label="Completed Downloads"
+            tone="success"
+            value={124}
+          />
+          <StatCard
+            caption="24.8 MB/s combined speed"
+            icon="refresh"
+            label="Active Downloads"
+            tone="primary"
+            value={2}
+          />
+        </div>
+      </Section>
+
+      <Section
+        note="3:3350/3:3354: 40×40 Elevated squares, 18px icons, 16px gap. Selected treatment is inferred."
+        title="ViewToggle"
+      >
+        <div className="flex items-center gap-4">
+          <ViewToggle onChange={setView} value={view} />
+          <span className="text-caption text-text-secondary">
+            {view === "grid" ? "Grid" : "List"} view selected
+          </span>
+        </div>
+      </Section>
+
+      <Section
+        note="Not designed. Elevated fill + pulse for table and grid loading; label it only when the region has no other status text."
+        title="Skeleton"
+      >
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
+            <div className="flex items-center gap-4">
+              <Skeleton className="h-11 w-16" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-3 w-56" />
+                <Skeleton className="h-3 w-32" />
+              </div>
+              <Skeleton className="h-7 w-28" />
+            </div>
+            <Skeleton className="h-px w-full" />
+            <div className="flex items-center gap-4">
+              <Skeleton className="h-11 w-16" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-3 w-44" />
+                <Skeleton className="h-3 w-28" />
+              </div>
+              <Skeleton className="h-7 w-28" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {[0, 1].map((index) => (
+              <div
+                className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3"
+                key={index}
+              >
+                <Skeleton className="h-33 w-full" />
+                <Skeleton className="h-3 w-32" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </Section>
+
       <Section
         note="480×auto from 3:4907–3:5031: Surface panel, Border, 16px radius, 22px/600 title. Esc, scrim and Tab are trapped; destructive dialogs focus the safe button."
         title="Dialog"

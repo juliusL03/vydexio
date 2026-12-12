@@ -20,11 +20,14 @@ palette confirmed on `PAGE 02 — Design System` frame `3:39`. Values are normat
 | `--color-success` | `#36C991` | `Success` | Completed badge, positive confirmations |
 | `--color-warning` | `#F4B860` | `Warning` | Paused / estimate / caution |
 | `--color-error` | `#F16C75` | `Error` + `Danger` button | Failed badge, destructive actions |
+| `--color-thumb` | `#29394A` | Media preview fill (`3:3370`, `3:9298`) | Media thumbnails (added Sprint 5) |
 
 Observed one-off pairs in design context (`#29394A`, `#2B2947`, `#33433D`) appeared to be badge/status tints.
 **Resolved in Sprint 3:** the Badge component (`3:114`) draws a flat `Elevated` pill and colours only the label and
-dot — `Hover` for Downloading/Coming soon, `Success`, `Warning`, `Error`, `Secondary` for the rest. The one-off pairs
-are **not** tokens and are not used. Do not hardcode them without a recorded decision.
+dot — `Hover` for Downloading/Coming soon, `Success`, `Warning`, `Error`, `Secondary` for the rest. `#2B2947` and
+`#33433D` are **not** tokens and are not used. Do not hardcode them without a recorded decision.
+**Resolved in Sprint 5:** `#29394A` is not a badge tint — it is the media preview fill measured on the Library card
+(`3:3370`) and History row (`3:9298`). It is now the `--color-thumb` token (`bg-thumb`), used only by `MediaThumb`.
 
 **Light theme:** frames exist (`3:5331` "1280×800 · macOS · Light", `3:9844` "Overview light", `3:13044` "Settings light")
 but **no light-mode variables were exposed**. This is a documented gap — see `FIGMA_AUDIT.md` → Gaps. MVP ships dark
@@ -66,6 +69,11 @@ meta 11px/400 (`3:333`/`3:334`); guest profile 12px/500 + 10px/400 (`3:340`/`3:3
 (`3:221`); Badge labels are 12px/500 (`3:114`). Input text is 14px/400 (`3:95`), matching Body. The 13px token is
 therefore in active use by Button and Select, and the 12px token by Badge.
 
+**Verified at implementation (Sprint 5):** Media card title 13px/500 and meta/date 11px/400 (`3:3375`, `3:3381`);
+"Local file" 10px/400 `Success`. History row title 13px/500, source 11px `Secondary`, data columns 11px (`3:9297`).
+Table header labels 11px/500 uppercase. Stat card value 30px/600 (reuses `--text-h1`), label 13px, caption 12px
+(`3:1256`).
+
 ## Spacing
 
 Figma variables expose only `Space/8` and `Space/16`. Observed gaps add the rest of the scale: **4, 8, 12, 16, 24**.
@@ -87,10 +95,13 @@ Figma exposes `Radius/8`. Observed larger radius on cards is **12px**.
 | Token | Value | Use |
 |---|---|---|
 | `--radius-sm` | 6px | Badges, small chips (verify) |
-| `--radius-md` | 8px | Buttons, inputs, nav rows |
-| `--radius-lg` | 12px | Cards, panels, media tiles, menus, toasts |
+| `--radius-md` | 8px | Buttons, inputs, nav rows, media thumbnails |
+| `--radius-lg` | 12px | Cards, panels, menus, toasts |
 | `--radius-dialog` | 16px | Dialogs (added in Sprint 4) |
 | `--radius-full` | 999px | Avatars, pills |
+
+**Media note (Sprint 5):** the measured card preview (`3:3370`) and row preview (`3:9298`) use an **8px** radius, not
+the 12px written in the page spec. `MediaThumb` follows the Figma value.
 
 ## Elevation
 
@@ -135,6 +146,7 @@ headings and empty states.
   --color-success: #36C991;
   --color-warning: #F4B860;
   --color-error: #F16C75;
+  --color-thumb: #29394A;
 
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 

@@ -3,6 +3,47 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 5 closed (2026-12-12)
+
+### Added
+- `MediaThumb` (`src/components/ui/media-thumb/MediaThumb.tsx`): media preview box from `3:3370`/`3:9298` — `#29394A`
+  fill, 8px radius, `fill`/`video`/`square` ratios, kind glyph placeholders (`play`/`music`/`file`), optional
+  duration chip and a `missing` overlay with a warning glyph.
+- `MediaRow` (`media-row/MediaRow.tsx`): slot-driven row shared by History (`3:9297`), Library list (`3:9223`) and
+  Overview recents (`3:1286`); 80px comfortable / 44px compact, Enter/Space activation, and ARIA row/cell roles with
+  inherited column widths when rendered inside a `Table`.
+- `MediaCard` (`media-card/MediaCard.tsx`): Library grid card from `3:3369` — `Surface` + 1px `Border`, 12px radius
+  and padding, 132px preview, 13px/500 title, 11px meta/date, 10px `Success` marker and a hover/focus-revealed menu.
+- `Table` (`table/Table.tsx`) + `table-context.ts`: 40px sticky header of 11px uppercase labels, ARIA
+  `table`/`columnheader`/`row`/`cell` semantics, sortable columns with `aria-sort` and a cursor-paging footer slot.
+- `StatCard` (`stat-card/StatCard.tsx`): Overview summary card from `3:1256` — 24px padding, 13px label + 18px icon,
+  30px/600 tabular value (reuses `--text-h1`), 12px caption and `default`/`success`/`primary` tones.
+- `ViewToggle` (`view-toggle/ViewToggle.tsx`): 40×40 segmented grid/list control from `3:3350`/`3:3354` with
+  `aria-pressed` (selected treatment inferred).
+- `Skeleton` (`skeleton/Skeleton.tsx`): `Elevated` fill + pulse loading placeholder, decorative by default and
+  optionally a labelled `role="status"`.
+- Tests for every new primitive: `MediaThumb`, `MediaRow`, `MediaCard`, `Table`, `StatCard`, `ViewToggle`, `Skeleton`;
+  the gallery test now lists the new sections and exercises table sorting and the view toggle.
+
+### Changed
+- `src/styles/tokens.css`: new `--color-thumb` `#29394A` (`bg-thumb`) measured from the media preview fills.
+- Dev gallery extended with MediaThumb, MediaCard, MediaRow, Table, StatCard, ViewToggle and Skeleton demos plus shared
+  `HISTORY_COLUMNS`/`HISTORY_ROWS` constants and a `RowMenu` trigger.
+- `docs/design/COMPONENT_CATALOG.md` and `DESIGN_TOKENS.md` updated with Sprint 5 measured geometry, the thumb token,
+  media radius note and type measurements.
+
+### Notes
+- Verified: `pnpm typecheck`, `pnpm lint` (**zero warnings**), `pnpm test` (**106/106**, 23 files), `pnpm build`
+  (CSS 30.82 kB gzip 7.05, JS 302.32 kB gzip 93.31), `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`.
+- Gallery exclusion re-proven: data-display demo copy is absent from `dist/assets/*.js`.
+- Figma wins over the page specs where they differ: card preview is wide (344.67×132) with an **8px** radius, History
+  rows are **80px**, row thumbs **64×44** (specs said 16:9/12px, 56px, 64×36). `MediaThumb` still exposes 16:9 and 1:1
+  ratios for later grids.
+- `Table` uses ARIA roles rather than native `<table>` so one `MediaRow` serves History, Library and Overview (the
+  History acceptance criteria allow equivalent grid roles). Sorting is presentational — the caller owns data order.
+- `ViewToggle`'s selected state, the compact row spacing, the duration chip/missing overlay and `Skeleton` are
+  inferred; no frame draws them.
+
 ## [Unreleased] — Sprint 4 closed (2026-12-12)
 
 ### Added

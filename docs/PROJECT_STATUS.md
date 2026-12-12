@@ -3,7 +3,7 @@
 > Update at the end of every milestone. Keep it short and current.
 
 **Last updated:** 2026-12-12
-**Phase:** **Sprint 4 complete** (overlays and feedback, M2) · Sprint 5 next
+**Phase:** **Sprint 5 complete** (data display, M2) · Sprint 6 next
 
 ## Figma access
 
@@ -11,7 +11,7 @@
 |---|---|
 | MCP server | `figma` → `https://mcp.figma.com/mcp`, configured in project `opencode.json` |
 | Auth | `whoami` — `julius legaspi`, Team plan, **Full** seat, `code_layers_enabled: true` |
-| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0), `9f79f9ca-…` (Sprints 3–4) |
+| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0), `9f79f9ca-…` (Sprints 3–4), `e5aec088-…` (Sprint 5) |
 | Pages | 8 · **108 top-level frames** · 8 real screens · 8 dialog frames (the brief said 9 — see Sprint 4 notes) |
 | Writes | None. The file was not modified. |
 
@@ -127,6 +127,25 @@ dialog frames; the design-system board adds the Information/Destructive types on
 | New tokens | `--text-dialog-title` 22px, `--text-empty-title` 24px, `--radius-dialog` 16px; `Icon` sizes 32/40 |
 | Dependencies | **No new runtime packages.** |
 
+## Sprint 5 evidence (verified)
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | pass (`tsc --noEmit`, TS 6 strict) |
+| `pnpm lint` | pass (ESLint 10, zero warnings) |
+| `pnpm test` | pass — **106/106 across 23 files** (previous suites + MediaThumb, MediaCard, MediaRow, Table, StatCard, ViewToggle, Skeleton) |
+| `pnpm build` | pass — Vite 8 production build (CSS **30.82 kB** gzip 7.05, JS **302.32 kB** gzip 93.31) |
+| Gallery exclusion | Data-display demo copy ("Showing 3 of 124 downloads", "Alpine escape.mp4", "Missing on disk", …) is **absent** from `dist/assets/*.js` |
+| `cargo fmt -- --check` | pass |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| Thumb | `src/components/ui/media-thumb/MediaThumb.tsx` — `#29394A` fill, 8px radius, `fill`/`video`/`square`, kind glyphs, duration chip, missing overlay |
+| Row / card | `src/components/ui/media-row/MediaRow.tsx` (80px / 44px, slot-driven, inside-`Table` ARIA roles) and `media-card/MediaCard.tsx` (370×242, hover menu) |
+| Table | `src/components/ui/table/Table.tsx` + `table-context.ts` — 40px sticky header, ARIA roles, sortable headers with `aria-sort`, footer slot |
+| Stats / toggle | `stat-card/StatCard.tsx` (30px/600 tabular value) and `view-toggle/ViewToggle.tsx` (40×40, `aria-pressed`) |
+| Loading | `skeleton/Skeleton.tsx` — `Elevated` fill + pulse, decorative by default, optional `role="status"` label |
+| New token | `--color-thumb` `#29394A` (`bg-thumb`), measured from `3:3370`/`3:9298` |
+| Dependencies | **No new runtime packages.** |
+
 ## Environment — verified 2026-12-09
 
 | Tool | Version | Source |
@@ -152,7 +171,7 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 | 1 | Pixel-level Figma verification not done | Milestone 2 sign-off needs a human/image-capable pass | Design review |
 | 2 | Disk free ~20 GiB; Rust `target/` is large | Local release builds may run out of space | Dev env — `cargo clean` between milestones |
 | 3 | Windows still uses native decorations while the header draws the designed cluster | Duplicate caption buttons until the S17 packaging pass | Sprint 17 |
-| 4 | `Checkbox` and `Tooltip` are inferred (no Figma node) | Visual drift risk when a designed screen first uses them | Sprint 5/9 review |
+| 4 | `Checkbox` and `Tooltip` are inferred (no Figma node) | Visual drift risk when a designed screen first uses them | Sprint 9 review |
 | 5 | Overlay/menu keyboard behaviour is inferred (no prototype) | Interaction may differ from the intended design | Manual review |
 
 ## Known limitations of the audit
@@ -162,7 +181,8 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
   image-capable model before Milestone 2 sign-off.
 - Exact prices/plan copy on `PAGE 06` were not extracted; specs require reading them verbatim from Figma.
 - Motion values ("Typography and motion" section) were not extracted.
-- Three status tints (`#29394A`, `#2B2947`, `#33433D`) have no confirmed variable names.
+- `#29394A` is now the `--color-thumb` token (media preview fill, Sprint 5). `#2B2947` and `#33433D` still have no
+  confirmed variable names and are unused.
 
 ## Design gaps that must be resolved before affected milestones
 
@@ -177,9 +197,10 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Sprint 5 — data display (M2).** `MediaThumb` (16:9 video, 1:1 audio, placeholder, missing), `MediaRow` +
-   `MediaCard`, `Table` (sticky header, sortable columns, cursor-paging slots), `StatCard`, `ViewToggle`, and
-   `Skeleton`.
-2. Sprint 4 evidence is recorded above; commit and push it, then confirm the `ci` workflow stays green.
+1. **Sprint 6 — Overview (M3).** Add the `app_bootstrap` command (settings, entitlement, queue, storage, engine
+   status, firstRun), then build the first real screen: `QuickDownloadCard` handing the URL to `/new-download` (no
+   inline analyze), the stats row + recent activity above the fold, and the first-run `3:4293` state. Handle the
+   engine-unavailable case explicitly (disabled card + reason).
+2. Sprint 5 evidence is recorded above; commit and push it, then confirm the `ci` workflow stays green.
 3. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~20 GiB free.
 4. Before Milestone 2 sign-off, do a human/image-capable pixel pass against the Figma frames (see Known limitations).

@@ -224,18 +224,37 @@ recorded above; pixel-level verification still needs a human/image-capable pass.
 
 ---
 
-### Sprint 5 — Data display (M2)
+### Sprint 5 — Data display (M2) — **CLOSED 2026-12-12**
 
 **Goal:** one primitive per shape, no page-local variants.
 
-- [ ] `MediaThumb` (16:9 video, 1:1 audio, placeholder, missing)
-- [ ] `MediaRow` (slot-driven) + `MediaCard`
-- [ ] `Table` (sticky header, sortable columns, cursor paging slots)
-- [ ] `StatCard`; `ViewToggle` (grid/list)
-- [ ] `Skeleton` for table/grid loading
+- [x] `MediaThumb` (`fill`/16:9/1:1, placeholder glyphs, duration chip, missing overlay)
+- [x] `MediaRow` (slot-driven) + `MediaCard`
+- [x] `Table` (sticky header, sortable columns, cursor-paging footer slot)
+- [x] `StatCard`; `ViewToggle` (grid/list)
+- [x] `Skeleton` for table/grid loading
 
-**Exit:** gallery demonstrates History row, Library card, and list row all built from the same two primitives.
-**Demo:** side-by-side of `3:3015` (table) and `3:3367` (grid).
+**Exit:** ✅ the gallery renders a History row (inside `Table`), a Library card and a compact list row from
+`MediaRow`/`MediaCard`/`MediaThumb`.
+**Demo:** `#/dev/components` shows `3:3015`-equivalent table and `3:3369`-equivalent grid side by side.
+**Evidence:** `pnpm typecheck`, `pnpm lint` (zero warnings), `pnpm test` — **106/106 across 23 files**, `pnpm build`
+(gallery copy absent from `dist`), `cargo fmt --check`, `cargo clippy --all-targets -D warnings`.
+**Recorded deviations:**
+- The page specs say 16:9 thumbs with a 12px radius, 56px History rows and a 64×36 row thumb. The frames measure a
+  **wide** card preview (344.67×132), an **8px** thumb radius, **80px** History rows and a **64×44** row thumb. Figma
+  wins; `MediaThumb` also exposes `video` (16:9) and `square` (1:1) ratios for later grids.
+- `MediaThumb` placeholders use the exported `play`/`music`/`file` glyphs until cached artwork exists. The duration
+  chip and missing warning overlay are inferred; `#29394A` is now the `--color-thumb` token.
+- `Table` uses ARIA table semantics (`table`/`columnheader`/`row`/`cell`) instead of native `<table>` so the same
+  `MediaRow` serves History, Library list and Overview recents. The History acceptance criteria allow equivalent grid
+  roles. Sorting is presentational: the caller owns the data order and receives `{ key, direction }`.
+- The sticky header is `sticky top-0` and relies on the page scroll container (the table itself is `overflow-clip`,
+  not an inner scroller), so the whole screen keeps one scrollbar.
+- `MediaCard` reveals its menu on hover/focus per the page spec; the static frame draws it always. `ViewToggle`'s
+  selected state, the compact 44px row spacing and `Skeleton` are inferred — no frame draws them.
+- `StatCard` tone colours the value and icon; the Figma icons are all `Secondary`. The 30px value reuses `--text-h1`.
+**Risk:** the data primitives are only exercised by the gallery until Sprint 6; the first real screen may expose
+slot-shape gaps. Resolve them by extending the primitive, not by forking it per page.
 
 ---
 
