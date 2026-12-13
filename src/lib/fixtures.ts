@@ -1,17 +1,35 @@
-import type { BootstrapPayload, LibraryItem, Settings, StorageStats } from "@/types/ipc";
+import type {
+  AnalyzeResult,
+  AppError,
+  AudioTarget,
+  BootstrapPayload,
+  DownloadJob,
+  ErrorCode,
+  LibraryItem,
+  MediaFormat,
+  Settings,
+  StartDownloadArgs,
+  StorageStats,
+} from "@/types/ipc";
 import type { OverviewData } from "@/types/overview";
 
 /**
  * Browser/dev fixtures. They are only used when `isTauri()` is false, so a
- * plain `pnpm dev` session (and component tests) can render every Overview
- * state without a Rust process. Pick a state with `?scenario=…` before the hash:
+ * plain `pnpm dev` session (and component tests) can render every Overview and
+ * New Download state without a Rust process.
+ *
+ * Pick an Overview state with `?scenario=…` and an analysis result with
+ * `?analyze=…` before the hash:
  *
  *   http://localhost:1420/?scenario=first-run#/
- *   http://localhost:1420/?scenario=empty#/
- *   http://localhost:1420/?scenario=engine-unavailable#/
+ *   http://localhost:1420/?analyze=audio#/new-download
+ *   http://localhost:1420/?analyze=slow#/new-download
  */
 
 export type FixtureScenario = "normal" | "first-run" | "empty" | "engine-unavailable";
+
+export type AnalyzeScenario =
+  "video" | "audio" | "restricted" | "unavailable" | "unsupported" | "error" | "slow";
 
 const SETTINGS: Settings = {
   theme: "dark",
@@ -78,6 +96,127 @@ const RECENTS: LibraryItem[] = [
   },
 ];
 
+const EXAMPLE_HOST = "media.example.org";
+const EXAMPLE_VIDEO_URL = "https://media.example.org/alpine-escape.mp4";
+const EXAMPLE_AUDIO_URL = "https://media.example.org/designing-with-sound.mp3";
+
+const VIDEO_FORMATS: MediaFormat[] = [
+  {
+    id: "v-2160",
+    label: "2160p · MP4 · H.264",
+    container: "mp4",
+    width: 3840,
+    height: 2160,
+    fps: 30,
+    bitrateKbps: 18_000,
+    sizeBytes: 1_420_000_000,
+    hasAudio: true,
+    estimateOnly: true,
+  },
+  {
+    id: "v-1080",
+    label: "1080p · MP4 · H.264",
+    container: "mp4",
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    bitrateKbps: 8_000,
+    sizeBytes: 248_000_000,
+    hasAudio: true,
+    estimateOnly: false,
+  },
+  {
+    id: "v-1080-webm",
+    label: "1080p · WebM · VP9",
+    container: "webm",
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    bitrateKbps: 6_800,
+    sizeBytes: 205_000_000,
+    hasAudio: true,
+    estimateOnly: true,
+  },
+  {
+    id: "v-1080-noaudio",
+    label: "1080p · MP4 · H.264 · no audio",
+    container: "mp4",
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    bitrateKbps: 7_400,
+    sizeBytes: 236_000_000,
+    hasAudio: false,
+    estimateOnly: false,
+  },
+  {
+    id: "v-720",
+    label: "720p · MP4 · H.264",
+    container: "mp4",
+    width: 1280,
+    height: 720,
+    fps: 30,
+    bitrateKbps: 4_500,
+    sizeBytes: 118_000_000,
+    hasAudio: true,
+    estimateOnly: true,
+  },
+];
+
+const AUDIO_TARGETS: AudioTarget[] = [
+  {
+    id: "original",
+    label: "Original audio · AAC · 128 kbps",
+    container: "m4a",
+    codec: "AAC",
+    bitrateKbps: 128,
+  },
+  {
+    id: "m4a-256",
+    label: "M4A · 256 kbps · compressed",
+    container: "m4a",
+    codec: "AAC",
+    bitrateKbps: 256,
+    note: "Re-encodes the original audio.",
+  },
+  {
+    id: "mp3-320",
+    label: "MP3 · 320 kbps · compressed",
+    container: "mp3",
+    codec: "MP3",
+    bitrateKbps: 320,
+    note: "Lossy → lossy re-encode.",
+  },
+  {
+    id: "opus-160",
+    label: "Opus · 160 kbps · compressed",
+    container: "opus",
+    codec: "Opus",
+    bitrateKbps: 160,
+    note: "Lossy → lossy re-encode.",
+  },
+  {
+    id: "flac",
+    label: "FLAC · lossless",
+    container: "flac",
+    codec: "FLAC",
+    note: "Lossless conversion creates a larger file.",
+  },
+];
+
+/** Error thrown by fixtures; carries the same shape `normalizeError` expects. */
+export class FixtureCommandError extends Error {
+  readonly code: ErrorCode;
+  readonly retryable: boolean;
+
+  constructor(error: AppError) {
+    super(error.message);
+    this.name = "FixtureCommandError";
+    this.code = error.code;
+    this.retryable = error.retryable;
+  }
+}
+
 function payload(overrides: Partial<BootstrapPayload>): BootstrapPayload {
   return {
     appVersion: "0.1.0",
@@ -135,4 +274,157 @@ export function fixtureScenario(): FixtureScenario {
     return value;
   }
   return "normal";
+}
+
+export function fixtureAnalyzeScenario(): AnalyzeScenario {
+  if (typeof window === "undefined") {
+    return "video";
+  }
+  const value = new URLSearchParams(window.location.search).get("analyze");
+  if (
+    value === "audio" ||
+    value === "restricted" ||
+    value === "unavailable" ||
+    value === "unsupported" ||
+    value === "error" ||
+    value === "slow"
+  ) {
+    return value;
+  }
+  return "video";
+}
+
+function analyzeDelay(scenario: AnalyzeScenario): number {
+  const override = new URLSearchParams(window.location.search).get("analyzeDelay");
+  if (override !== null) {
+    const parsed = Number(override);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      return parsed;
+    }
+  }
+  if (import.meta.env.MODE === "test") {
+    return 0;
+  }
+  return scenario === "slow" ? 2_500 : 250;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return EXAMPLE_HOST;
+  }
+}
+
+function canonicalOf(url: string, fallback: string): string {
+  try {
+    return new URL(url).toString();
+  } catch {
+    return fallback;
+  }
+}
+
+function videoResult(url: string): AnalyzeResult {
+  return {
+    state: "ok",
+    mediaKind: "video",
+    title: "Alpine escape — Official film",
+    sourceSite: hostOf(url),
+    durationSec: 272,
+    formats: VIDEO_FORMATS,
+    audioTargets: AUDIO_TARGETS,
+    canonicalUrl: canonicalOf(url, EXAMPLE_VIDEO_URL),
+  };
+}
+
+function audioResult(url: string): AnalyzeResult {
+  return {
+    state: "ok",
+    mediaKind: "audio",
+    title: "Designing with sound",
+    sourceSite: hostOf(url),
+    durationSec: 213,
+    formats: [],
+    audioTargets: AUDIO_TARGETS,
+    canonicalUrl: canonicalOf(url, EXAMPLE_AUDIO_URL),
+  };
+}
+
+/**
+ * Deterministic analysis. In the browser the delay mirrors a real probe (and
+ * `?analyze=slow` exercises cancellation); tests run with zero delay.
+ */
+export async function fixtureAnalyze(url: string): Promise<AnalyzeResult> {
+  const scenario = fixtureAnalyzeScenario();
+  const delay = analyzeDelay(scenario);
+  if (delay > 0) {
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+
+  switch (scenario) {
+    case "restricted":
+      return { state: "restricted", reason: "drm", sourceSite: hostOf(url) };
+    case "unavailable":
+      return { state: "unavailable", sourceSite: hostOf(url) };
+    case "unsupported":
+      return { state: "unsupported", sourceSite: hostOf(url) };
+    case "error":
+      throw new FixtureCommandError({
+        code: "E_NETWORK",
+        message: "The link could not be reached. Check your connection and try again.",
+        retryable: true,
+      });
+    case "audio":
+      return audioResult(url);
+    case "slow":
+    case "video":
+    default:
+      return videoResult(url);
+  }
+}
+
+let fixtureDownloads: DownloadJob[] = [];
+let fixtureSequence = 0;
+
+/** Clears fixture queue state between tests. */
+export function resetFixtures(): void {
+  fixtureDownloads = [];
+  fixtureSequence = 0;
+}
+
+export function fixtureQueue(): DownloadJob[] {
+  return [...fixtureDownloads];
+}
+
+/** Mirrors `start_download`: inserts a `waiting` row, no transfer. */
+export function fixtureStartDownload(args: StartDownloadArgs): DownloadJob {
+  fixtureSequence += 1;
+  const fallbackExtension = args.mediaKind === "audio" ? "m4a" : "mp4";
+  const outputName =
+    args.outputName?.trim() || `Fixture download ${fixtureSequence}.${fallbackExtension}`;
+  const dot = outputName.lastIndexOf(".");
+  const title = dot > 0 ? outputName.slice(0, dot) : outputName;
+  const container = dot > 0 ? outputName.slice(dot + 1).toLowerCase() : fallbackExtension;
+
+  const job: DownloadJob = {
+    id: `fixture-job-${fixtureSequence}`,
+    title,
+    sourceUrl: args.url,
+    sourceSite: hostOf(args.url),
+    mediaKind: args.mediaKind,
+    ...(args.formatId ? { formatId: args.formatId } : {}),
+    container,
+    status: "waiting",
+    progress: 0,
+    attempt: 1,
+    isResumable: true,
+    createdAt: Date.now(),
+  };
+
+  fixtureDownloads = [job, ...fixtureDownloads];
+  return job;
+}
+
+export function fixtureChooseFolder(settings: Settings): Settings {
+  return { ...settings };
 }

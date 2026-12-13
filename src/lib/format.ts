@@ -18,6 +18,52 @@ export function abbreviateHome(path: string): string {
   return path.replace(/^\/(?:Users|home)\/[^/]+/, "~");
 }
 
+/**
+ * `04:32`, or `1:02:03` once past an hour. Returns `undefined` when the source
+ * did not report a duration, so callers omit the segment instead of showing
+ * `00:00`.
+ */
+export function formatDuration(seconds: number | undefined): string | undefined {
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
+    return undefined;
+  }
+  const total = Math.round(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  const pad = (value: number) => value.toString().padStart(2, "0");
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${pad(minutes)}:${pad(rest)}`;
+}
+
+/**
+ * Media size label. Estimated sizes carry a leading `~` and never render as
+ * exact (page spec §E). `undefined` when the size is unknown.
+ */
+export function formatMediaSize(
+  bytes: number | undefined,
+  estimateOnly: boolean,
+): string | undefined {
+  if (bytes === undefined || !Number.isFinite(bytes) || bytes <= 0) {
+    return undefined;
+  }
+  const label = formatBytes(bytes);
+  return estimateOnly ? `~${label}` : label;
+}
+
+/**
+ * Derives an audio file size from the duration and target bitrate. Lossless
+ * targets have no bitrate, so they report no estimate rather than a guess.
+ */
+export function estimateAudioBytes(
+  durationSec: number | undefined,
+  bitrateKbps: number | undefined,
+): number | undefined {
+  if (durationSec === undefined || bitrateKbps === undefined || bitrateKbps <= 0) {
+    return undefined;
+  }
+  return (durationSec * bitrateKbps * 1000) / 8;
+}
+
 function sameDay(a: Date, b: Date): boolean {
   return (
     a.getFullYear() === b.getFullYear() &&

@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::error::ErrorCode;
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum EngineStatus {
@@ -19,6 +21,27 @@ pub enum MediaKind {
     Audio,
     Image,
     Other,
+}
+
+impl MediaKind {
+    /// Database/engine representation.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Video => "video",
+            Self::Audio => "audio",
+            Self::Image => "image",
+            Self::Other => "other",
+        }
+    }
+
+    pub fn from_db(value: &str) -> Self {
+        match value {
+            "audio" => Self::Audio,
+            "image" => Self::Image,
+            "other" => Self::Other,
+            _ => Self::Video,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
@@ -50,6 +73,114 @@ pub enum AudioFormat {
     Flac,
     #[default]
     Ask,
+}
+
+/// Why a source refused the download. Never used to offer a bypass.
+// The probe engine constructs these from Sprint 8; the analyzer command only
+// validates and reports engine-unavailable in Sprint 7.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RestrictReason {
+    Drm,
+    Auth,
+    Geo,
+    Paywall,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaFormat {
+    pub id: String,
+    /// Preformatted for display, e.g. `"1080p · MP4 · H.264"`.
+    pub label: String,
+    pub container: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fps: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bitrate_kbps: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<u64>,
+    pub has_audio: bool,
+    /// True when the size is derived, not reported by the source.
+    pub estimate_only: bool,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioTarget {
+    pub id: String,
+    /// Preformatted for display, e.g. `"M4A · 256 kbps · compressed"`.
+    pub label: String,
+    pub container: String,
+    pub codec: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bitrate_kbps: Option<u32>,
+    /// Shown when conversion is lossy-to-lossy.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// Result of `analyze_url`. Internally tagged by `state` to mirror the TypeScript
+/// discriminated union exactly. Constructed by the engine bridge in Sprint 8.
+#[allow(dead_code)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(
+    tag = "state",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AnalyzeResult {
+    Ok {
+        media_kind: MediaKind,
+        title: String,
+        source_site: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        duration_sec: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        thumbnail_url: Option<String>,
+        formats: Vec<MediaFormat>,
+        audio_targets: Vec<AudioTarget>,
+        canonical_url: String,
+    },
+    Restricted {
+        reason: RestrictReason,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_site: Option<String>,
+    },
+    Unavailable {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_site: Option<String>,
+    },
+    Unsupported {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_site: Option<String>,
+    },
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnalyzeArgs {
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartDownloadArgs {
+    pub url: String,
+    #[serde(default)]
+    pub format_id: Option<String>,
+    pub media_kind: MediaKind,
+    #[serde(default)]
+    pub output_name: Option<String>,
+    #[serde(default)]
+    pub convert_to: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -160,8 +291,8 @@ pub struct StorageStats {
     pub file_count: u64,
 }
 
-/// Queue rows are not produced until Sprint 7 (`start_download`). The shape is
-/// kept so the payload stays faithful to the contract.
+/// A queue row. `start_download` inserts it with `status = "waiting"`; the
+/// engine owns progress and completion from Sprint 8 onward.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadJob {
@@ -189,6 +320,10 @@ pub struct DownloadJob {
     pub total_bytes: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<ErrorCode>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_message: Option<String>,
     pub attempt: u32,
     pub is_resumable: bool,
     pub created_at: i64,

@@ -4,16 +4,20 @@
 use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+use uuid::Uuid;
 
 use crate::db;
 use crate::error::{AppError, ErrorCode};
 use crate::models::{
-    BootstrapPayload, EngineStatus, Entitlement, LibraryItem, ListLibraryArgs, Page, PathArgs,
+    AnalyzeArgs, AnalyzeResult, BootstrapPayload, DownloadJob, EngineStatus, Entitlement,
+    LibraryItem, ListLibraryArgs, MediaKind, Page, PathArgs, Settings, StartDownloadArgs,
 };
 use crate::settings;
 use crate::state::AppState;
 use crate::storage;
+use crate::url_policy;
 
 /// Until the Python engine lands in Sprint 8, debug builds advertise a working
 /// engine so the Overview is usable; release builds truthfully report it as
@@ -37,7 +41,7 @@ pub async fn app_bootstrap(
     let _ = std::fs::create_dir_all(&download_folder);
     let temp_folder = state.cache_dir.join("tmp");
 
-    let (storage, stats, first_run) = {
+    let (storage, stats, first_run, queue) = {
         let connection = state
             .db
             .lock()
@@ -46,6 +50,7 @@ pub async fn app_bootstrap(
             storage::collect(&connection, &download_folder, &temp_folder, &state.data_dir)?,
             db::download_stats(&connection)?,
             db::first_run(&connection)?,
+            db::list_queue(&connection)?,
         )
     };
 
@@ -54,12 +59,133 @@ pub async fn app_bootstrap(
         engine: engine_status(),
         settings,
         entitlement: Entitlement::default(),
-        // Queue rows arrive with `start_download` in Sprint 7.
-        queue: Vec::new(),
+        queue,
         storage,
         stats,
         first_run,
     })
+}
+
+/// Sprint 7 ships the analyzer UI; the probe engine arrives in Sprint 8. The
+/// policy check is real, but no metadata is fabricated: desktop analysis reports
+/// the typed engine-unavailable error until the sidecar exists. Browser fixtures
+/// exercise every result state. Documented deviation.
+#[tauri::command]
+pub async fn analyze_url(args: AnalyzeArgs) -> Result<AnalyzeResult, AppError> {
+    url_policy::validate(&args.url)?;
+    Err(AppError::engine_unavailable(
+        "Link analysis is not available in this build yet.",
+    ))
+}
+
+/// Creates a `waiting` queue row from the user's explicit choice. No transfer
+/// starts until the engine exists; the row is truthful about that.
+#[tauri::command]
+pub async fn start_download(
+    state: State<'_, AppState>,
+    args: StartDownloadArgs,
+) -> Result<DownloadJob, AppError> {
+    let url = url_policy::validate(&args.url)?;
+    if !matches!(args.media_kind, MediaKind::Video | MediaKind::Audio) {
+        return Err(AppError::invalid_url(
+            "Only video and audio downloads are supported.",
+        ));
+    }
+
+    let fallback_extension = match args.media_kind {
+        MediaKind::Audio => "m4a",
+        _ => "mp4",
+    };
+    let requested_name = args
+        .output_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty());
+    let output_name = match requested_name {
+        Some(name) => {
+            let extension = url_policy::extension_of(name)
+                .or_else(|| url_policy::extension_of(url.path()))
+                .or_else(|| args.convert_to.clone())
+                .unwrap_or_else(|| fallback_extension.to_string());
+            url_policy::output_name(&url_policy::title_from_output_name(name), &extension)
+        }
+        None => {
+            let extension = url_policy::extension_of(url.path())
+                .or_else(|| args.convert_to.clone())
+                .unwrap_or_else(|| fallback_extension.to_string());
+            url_policy::output_name(&url_policy::title_from_url(&url), &extension)
+        }
+    };
+
+    let title = url_policy::title_from_output_name(&output_name);
+    let container = url_policy::extension_of(&output_name).or(args.convert_to);
+    let source_site = url_policy::host_label(&url);
+    let job = DownloadJob {
+        id: Uuid::new_v4().to_string(),
+        title,
+        source_url: url.to_string(),
+        source_site: if source_site.is_empty() {
+            None
+        } else {
+            Some(source_site)
+        },
+        media_kind: args.media_kind,
+        format_id: args.format_id,
+        quality_label: None,
+        container,
+        status: "waiting".into(),
+        progress: 0.0,
+        speed_bps: None,
+        eta_sec: None,
+        downloaded_bytes: None,
+        total_bytes: None,
+        file_path: None,
+        error_code: None,
+        error_message: None,
+        attempt: 1,
+        is_resumable: true,
+        created_at: db::now_ms(),
+        completed_at: None,
+    };
+
+    {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::insert_download(&connection, &job, &output_name)?;
+    }
+
+    Ok(job)
+}
+
+#[tauri::command]
+pub async fn list_queue(state: State<'_, AppState>) -> Result<Vec<DownloadJob>, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    db::list_queue(&connection)
+}
+
+/// Opens the native folder picker and persists the selection. Cancelling the
+/// picker returns the current settings unchanged.
+#[tauri::command]
+pub async fn choose_download_folder(app: AppHandle) -> Result<Settings, AppError> {
+    let Some(picked) = app.dialog().file().blocking_pick_folder() else {
+        return settings::load(&app);
+    };
+    let folder = picked.into_path().map_err(|error| {
+        AppError::path_invalid("That folder could not be used.").with_detail(error.to_string())
+    })?;
+    std::fs::create_dir_all(&folder)?;
+
+    let mut current = settings::load(&app)?;
+    current.download_folder = folder.to_string_lossy().to_string();
+    let fallback = current.download_folder.clone();
+    let current = current.normalized(fallback);
+    settings::save(&app, &current)?;
+    Ok(current)
 }
 
 #[tauri::command]

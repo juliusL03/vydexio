@@ -130,6 +130,27 @@ components. Only promote one to `src/components/` when a second screen reuses it
 (`3:4293`) replaces the stats row with an `EmptyState variant="inline"`; empty recents use the same inline variant
 (`3:4464`). The engine-unavailable card is a documented deviation — no Figma frame exists.
 
+## Tier 5 — page composition (Sprint 7, New Download)
+
+Again screen components in `src/routes/new-download/`. The route container owns IPC, clipboard toasts, navigation and
+the bootstrap folder; every child is pure and receives values + callbacks.
+
+| Component | Figma node | Composes | Notes |
+|---|---|---|---|
+| `NewDownloadPage` (`index.tsx`) | `3:1348` | all of the below, `useReducer`, `invokeCommand` | Owns analyze/cancel (request-id guard), `?url=` auto-analyze, Escape cancel, folder picker, submit + navigate; renders a polite live region |
+| `newDownloadReducer` (`reducer.ts`) | — | — | URL gate, request-id cancellation, result→phase mapping, recommendation (`best ≤1080p with audio`), tab/selection rules, `submitBlocker`, output filename/extension |
+| `UrlAnalyzer` | `3:1519` / `3:1522` / `3:1540` | `Input`, `Button`, `Icon`, `Toast` | Idle copy, URL field, Paste, Cmd/Ctrl+V outside inputs, Analyze form submit |
+| `PageIntro` / `AnalyzingPanel` / `FailurePanel` (`AnalyzeStates.tsx`) | `3:3640` / `3:3767` / `3:3896` / `3:4025` | `Button`, `Icon` | 400×6 `vy-analyze-bar` sweep + Cancel; failure copy verbatim; Retry only for `unavailable`/retryable errors |
+| `SourceSummary` | inside `3:3467` / `3:4154` | `MediaThumb` | 248×144 preview, overline, 22px clamped title, `duration · size · resolution`, source host |
+| `FormatPicker` | `3:3597` | `VideoFormatList`, `AudioConversionList` | 36px Video/Audio tabs only when both kinds exist; renders the single list otherwise |
+| `VideoFormatList` | rows from `3:3467` | `Icon` | Native radio group, best-first, one Recommended chip, no-audio chip + note, `~` estimates |
+| `AudioConversionList` | `3:4154` (inferred) | `Icon` | Original first (`No conversion`), codec + bitrate, lossy warnings, duration × bitrate estimate |
+| `SaveToDevice` | `3:3619` | `Button`, `Icon` | 368px at ≥1280, location + Change location, size/processing rows, read-only filename, Cancel/Download, blocker + `role="alert"` |
+
+**Rules** — one result panel at a time; video/audio is a tab, not two stacked lists; analysis is inline (no dialog);
+Download is disabled whenever `submitBlocker` returns a reason and double submission is prevented by a ref plus the
+`submitting` state. `Badge`, `MediaRow`, `ProgressBar` and `EmptyState` are intentionally not used here.
+
 ## Dependency order for Milestones 2–3
 
 ```
@@ -139,6 +160,8 @@ Icon → Badge → Button → Input → Switch/Checkbox/Select → ProgressBar �
   → MediaThumb → MediaRow/MediaCard → Table → EmptyState → StatCard
   → Dialog (+8 designed dialogs) → Menu (3 composed) → Toast → EmptyState
   → Welcome → QuickDownloadCard → RecentList → WorkspaceCard → OverviewView
+  → UrlAnalyzer → PageIntro/AnalyzingPanel/FailurePanel → SourceSummary
+  → VideoFormatList → AudioConversionList → FormatPicker → SaveToDevice → NewDownloadPage
 ```
 
 ## Conventions

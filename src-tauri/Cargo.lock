@@ -4166,6 +4166,7 @@ name = "vydexio"
 version = "0.1.0"
 dependencies = [
  "fs2",
+ "percent-encoding",
  "rusqlite",
  "rusqlite_migration",
  "serde",
@@ -4176,6 +4177,8 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-store",
  "tempfile",
+ "url",
+ "uuid",
 ]
 
 [[package]]

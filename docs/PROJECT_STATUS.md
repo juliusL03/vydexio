@@ -3,7 +3,7 @@
 > Update at the end of every milestone. Keep it short and current.
 
 **Last updated:** 2026-12-13
-**Phase:** **Sprint 6 complete** (Overview, M3) · Sprint 7 next
+**Phase:** **Sprint 7 complete** (New Download UI, M4) · Sprint 8 next
 
 ## Figma access
 
@@ -11,7 +11,7 @@
 |---|---|
 | MCP server | `figma` → `https://mcp.figma.com/mcp`, configured in project `opencode.json` |
 | Auth | `whoami` — `julius legaspi`, Team plan, **Full** seat, `code_layers_enabled: true` |
-| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0), `9f79f9ca-…` (Sprints 3–4), `e5aec088-…` (Sprint 5), `2abbb605-…` (Sprint 6) |
+| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0), `9f79f9ca-…` (Sprints 3–4), `e5aec088-…` (Sprint 5), `2abbb605-…` (Sprint 6), `b1994572-…` (Sprint 7) |
 | Pages | 8 · **108 top-level frames** · 8 real screens · 8 dialog frames (the brief said 9 — see Sprint 4 notes) |
 | Writes | None. The file was not modified. |
 
@@ -69,6 +69,15 @@ previews. They are exercised by tests and the dev gallery; no page composes them
 per-row menu) and `WorkspaceCard`, plus first-run (`3:4293`), empty-recents, loading, engine-unavailable and
 bootstrap-error states. TanStack Query (ADR-008) owns bootstrap/server state; deterministic fixtures drive the
 browser preview (`?scenario=first-run|empty|engine-unavailable`).
+
+**Milestone 4 — Sprint 7 complete (2026-12-13).** The New Download screen is implemented end to end against fixtures:
+idle analyzer (`3:1348`) with paste and Cmd/Ctrl+V, cancellable analysis (`3:3640`), the designed failure surfaces
+(`3:3767`/`3:3896`/`3:4025`) plus a network-error branch, and the ready state (`3:3467`/`3:4154`) with source summary,
+format/audio selection, save footer and legal copy. The pure `newDownloadReducer` owns validation, request-id
+cancellation, recommendation and submit blocking. Rust adds the authoritative URL policy (`url_policy.rs`:
+scheme/credentials/blocked hosts, filename sanitizer), `analyze_url`, `start_download` (creates one `waiting` row),
+`list_queue` and `choose_download_folder`; `db` gained `insert_download`/`list_queue`. Until Sprint 8, desktop
+analysis returns typed `E_ENGINE_UNAVAILABLE` and every state is driven by `?analyze=…` fixtures.
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
@@ -178,6 +187,26 @@ browser preview (`?scenario=first-run|empty|engine-unavailable`).
 | New dependency | `@tanstack/react-query` 5.108.7 (ADR-008); Rust adds `rusqlite`, `rusqlite_migration`, `fs2`, `serde`, `serde_json`, dev `tempfile` |
 | Visual caveat | Raster screenshots are unreadable by the audit model; geometry comes from `get_design_context`. Human image review is still pending (see Blockers). |
 
+## Sprint 7 evidence (verified)
+
+| Check | Result |
+|---|---|
+| `pnpm format:check` | pass (Prettier 3) |
+| `pnpm typecheck` | pass (`tsc --noEmit`, TS 6 strict) |
+| `pnpm lint` | pass (ESLint 10, **zero warnings**) |
+| `pnpm test` | pass — **159/159 across 26 files** (36 new: 22 reducer/helpers, 14 route/component) |
+| `pnpm build` | pass — Vite 8 production build (CSS **32.95 kB** gzip 7.48, JS **384.75 kB** gzip 116.34) |
+| `cargo fmt -- --check` | pass |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| `cargo test` | pass — **19/19** (7 URL policy, 2 download-row/queue, previous 10) |
+| Rust IPC | adds `analyze_url`, `start_download`, `list_queue`, `choose_download_folder`; all `Result<T, AppError>` under `{ args }` |
+| URL policy | `src-tauri/src/url_policy.rs` — `http(s)` only, no credentials, blocked local/private hosts, typed codes; percent-decoded title + filename sanitizer/output name |
+| Database | `insert_download` persists the `waiting` row (incl. `total_bytes`); `list_queue` orders newest first; `settings::save` for the folder picker |
+| Analysis states | six designed states + network error + submitting; fixtures `?analyze=video|audio|restricted|unavailable|unsupported|error|slow`, `?analyzeDelay=ms` |
+| Submission | exactly one job per double click (ref + reducer guard); navigates to `/queue?job=<id>` |
+| New dependencies | Rust `url` 2, `uuid` 1 (`v4`), `percent-encoding` 2. **No new JS runtime packages** |
+| Visual caveat | Raster screenshots remain unreadable by the audit model; geometry/copy come from `get_design_context`. Human image review still pending |
+
 ## Environment — verified 2026-12-09
 
 | Tool | Version | Source |
@@ -207,6 +236,8 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 | 5 | Overlay/menu keyboard behaviour is inferred (no prototype) | Interaction may differ from the intended design | Manual review |
 | 6 | Overview 1280/1024 layouts not manually resized; no E2E harness yet | Two acceptance items remain pending; component tests cover behaviour | Sprint 15 hardening |
 | 7 | `3:1334` shield is drawn at 28px but uses the shared 32px icon size | 4px visual difference on the workspace card | Design review |
+| 8 | New Download 1280/1024 layout and keyboard-only pass not manually exercised | Save card is `w-full` below 1280; native controls implemented but unverified by hand | Sprint 15 hardening |
+| 9 | Desktop `analyze_url` returns `E_ENGINE_UNAVAILABLE` | Expected until Sprint 8; browser/tests use fixtures | Sprint 8 |
 
 ## Known limitations of the audit
 
@@ -220,6 +251,9 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 - Sprint 6 deviations recorded in the page spec: the `3:1334` 28px shield uses the 32px icon step; recent rows use
   the two-action `RecentFileMenu`; empty recents reuses `EmptyState variant="inline"`; engine status is debug-ready /
   release-unavailable until Sprint 8.
+- Sprint 7 deviations recorded in `docs/pages/02-new-download/ACCEPTANCE_CRITERIA.md`: engine-unavailable desktop
+  analysis; collapsed format/quality sections; inferred audio targets; ready-state “Analyze another link”; readable
+  output filename; Download-as-retry; `?job=` highlight deferred to Sprint 9.
 
 ## Design gaps that must be resolved before affected milestones
 
@@ -234,11 +268,10 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Sprint 7 — New Download UI (M4).** Read `docs/pages/02-new-download/` and the Figma frames, then build the
-   analysis UX against fixtures: URL prefill from `?url=…`, analyze states (ok/restricted/unavailable/unsupported),
-   format and audio-target selection, output name, and the handoff into `start_download` (contract only; engine
-   lands in Sprint 8).
-2. Run a human/image-capable pixel pass on `3:281`, `3:4293` and `3:4464` and record the result in the page-spec
-   verification log (Blockers #1).
-3. Manual resize pass at 1280×800 and 1024×768 for the Overview; note any overflow fixes (Blockers #6).
+1. **Sprint 8 — Python engine v1 (M5).** Build `vydexio_engine` (NDJSON loop, handshake, probe via yt-dlp, download
+   with explicit argv, cancel/cleanup), the Rust `engine/process.rs` supervisor, and the Windows CI engine artifact
+   (ADR-012). Sprint 7 left the typed `analyze_url`/`start_download` boundary ready for it.
+2. Run a human/image-capable pixel pass on `3:1348`, `3:3467`, `3:4154`, `3:3640`–`3:4025` and the Overview frames,
+   then record the result in the page-spec verification logs (Blockers #1).
+3. Manual resize + keyboard pass at 1280×800 and 1024×768 for Overview and New Download (Blockers #6/#8).
 4. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~20 GiB free.

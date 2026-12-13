@@ -56,6 +56,36 @@ pub enum ErrorCode {
     Internal,
 }
 
+impl ErrorCode {
+    /// Parses the wire string stored in SQLite back into the enum.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        Some(match value {
+            "E_INVALID_URL" => Self::InvalidUrl,
+            "E_UNSUPPORTED_SCHEME" => Self::UnsupportedScheme,
+            "E_BLOCKED_HOST" => Self::BlockedHost,
+            "E_DRM" => Self::Drm,
+            "E_AUTH_REQUIRED" => Self::AuthRequired,
+            "E_GEO_BLOCKED" => Self::GeoBlocked,
+            "E_PAYWALL" => Self::Paywall,
+            "E_NOT_FOUND" => Self::NotFound,
+            "E_NO_FORMATS" => Self::NoFormats,
+            "E_NETWORK" => Self::Network,
+            "E_TIMEOUT" => Self::Timeout,
+            "E_RATE_LIMITED" => Self::RateLimited,
+            "E_PERMISSION" => Self::Permission,
+            "E_PATH_INVALID" => Self::PathInvalid,
+            "E_DISK_FULL" => Self::DiskFull,
+            "E_IO" => Self::Io,
+            "E_FFMPEG" => Self::Ffmpeg,
+            "E_CANCELED" => Self::Canceled,
+            "E_ENGINE_UNAVAILABLE" => Self::EngineUnavailable,
+            "E_ENGINE_CRASH" => Self::EngineCrash,
+            "E_INTERNAL" => Self::Internal,
+            _ => return None,
+        })
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppError {
@@ -92,6 +122,22 @@ impl AppError {
 
     pub fn internal(message: impl Into<String>) -> Self {
         Self::new(ErrorCode::Internal, message)
+    }
+
+    pub fn invalid_url(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::InvalidUrl, message)
+    }
+
+    pub fn unsupported_scheme(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::UnsupportedScheme, message)
+    }
+
+    pub fn blocked_host(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::BlockedHost, message)
+    }
+
+    pub fn engine_unavailable(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::EngineUnavailable, message)
     }
 }
 

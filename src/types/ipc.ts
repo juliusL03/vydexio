@@ -211,3 +211,15 @@ export interface ListLibraryArgs {
 export interface PathArgs {
   path: string;
 }
+
+export interface AnalyzeArgs {
+  url: string;
+}
+
+export interface StartDownloadArgs {
+  url: string;
+  formatId?: string;
+  mediaKind: MediaKind;
+  outputName?: string;
+  convertTo?: string;
+}

@@ -138,6 +138,18 @@ the recent-row hover; `--color-selection` for the active row; `--color-thumb` fo
 existing scale (30px welcome headline, 24px stat value, 14px body, 12px captions). The two remaining recents tints
 (`#2B2947`, `#33433D`) are still unnamed and unused.
 
+## Sprint 7 usage note (New Download)
+
+**No new tokens.** Analysis states compose the existing palette: `--color-surface` + `--color-border` for every panel,
+`--color-elevated` for the selected radio row and the inactive tab/`Change location`, `--color-selection` for the
+`Recommended`/`No conversion` chips, `--color-primary` for the selected row outline/check, the sweep bar and the
+Download action, `--color-success` for the `LINK ANALYZED SUCCESSFULLY` overline, `--color-warning` for no-audio and
+lossy warnings, `--color-error` for inline failure text, `--color-thumb` for the 248×144 preview. Type reuses the
+existing scale (28px page intro, 22px `--text-dialog-title` result title, 20px card headline, 14px body, 13px labels,
+12px captions). The only new visual mechanism is `.vy-analyze-bar`, a static 50%-width fill animated by
+`vy-analyze-sweep` (1.4 s, infinite, `--ease-out-brand`), disabled by the existing `prefers-reduced-motion` rule.
+Adding it to `@layer components` keeps CSP `style-src 'self'` valid — no inline styles.
+
 ## Tailwind v4 mapping
 
 ```css

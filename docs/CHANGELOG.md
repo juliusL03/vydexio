@@ -3,6 +3,51 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 7 closed (2026-12-13)
+
+### Added
+- New Download page (`src/routes/new-download/`): `NewDownloadPage` orchestration, pure `newDownloadReducer`
+  (URL gate, request-id cancellation, result→phase mapping, best ≤1080p-with-audio recommendation, tab/selection
+  rules, `submitBlocker`, output filename), `UrlAnalyzer`, `PageIntro`/`AnalyzingPanel`/`FailurePanel`,
+  `SourceSummary`, `FormatPicker`, `VideoFormatList`, `AudioConversionList`, `SaveToDevice`.
+- All six designed states plus network error and submitting, with verbatim Figma copy: idle `3:1348`, video `3:3467`,
+  audio `3:4154`, analyzing `3:3640`, unsupported `3:3767`, unavailable `3:3896`, restricted `3:4025`.
+- Deterministic fixtures: `?analyze=video|audio|restricted|unavailable|unsupported|error|slow` with optional
+  `?analyzeDelay=ms`; an in-memory queue for `start_download`/`list_queue` outside Tauri.
+- Rust URL policy (`src-tauri/src/url_policy.rs`): `http(s)` only, embedded-credential rejection, local/private host
+  blocking, percent-decoded title derivation, filename sanitization and output-name/extension helpers; 7 tests.
+- Rust commands: `analyze_url` (policy check, typed `E_ENGINE_UNAVAILABLE` until Sprint 8), `start_download`
+  (one `waiting` row via `db::insert_download`), `list_queue`, `choose_download_folder` (native picker +
+  `settings::save`). `models.rs` gains `RestrictReason`, `MediaFormat`, `AudioTarget`, `AnalyzeResult`,
+  `AnalyzeArgs`, `StartDownloadArgs`; `DownloadJob` gains `errorCode`/`errorMessage` (contract drift fix).
+- `db.rs`: `insert_download`, `list_queue`, `row_to_download` (+2 tests). `settings.rs`: `save`.
+  `error.rs`: `invalid_url`, `unsupported_scheme`, `blocked_host`, `engine_unavailable`, `ErrorCode::from_wire`.
+- `src/lib/format.ts`: `formatDuration`, `formatMediaSize` (`~` prefix), `estimateAudioBytes`.
+- CSP-safe `.vy-analyze-bar` sweep in `src/styles/global.css` (no inline styles; respects reduced motion).
+- Tests: `src/routes/new-download/reducer.test.ts` (22) and `new-download.test.tsx` (14) covering every state, cancel,
+  refusal, estimates, audio notes, double-submit, filename derivation and folder bootstrap.
+
+### Changed
+- `src/types/ipc.ts`: `AnalyzeArgs`, `StartDownloadArgs` mirror the contract.
+- `src/lib/ipc.ts`: routes `analyze_url`, `start_download`, `list_queue`, `choose_download_folder` through fixtures
+  outside Tauri; `src/lib/media-url.ts` now rejects embedded credentials.
+- `docs/pages/02-new-download/`: `SPECIFICATION` (implementation notes), `COMPONENTS` (implemented props/composition),
+  `INTERACTIONS` (request-id cancel, readable filename, Download-as-retry) and `ACCEPTANCE_CRITERIA` (checked items,
+  verification log, deviations) updated. `COMPONENT_CATALOG` adds Tier 5; `DESIGN_TOKENS` adds the Sprint 7 usage
+  note (no new tokens).
+- `src-tauri/Cargo.toml`: adds `url` 2, `uuid` 1 (`v4`), `percent-encoding` 2. **No new JS runtime packages.**
+
+### Notes
+- Verified: `pnpm format:check`, `pnpm typecheck`, `pnpm lint` (**zero warnings**), `pnpm test` (**159/159**, 26
+  files), `pnpm build` (CSS 32.95 kB gzip 7.48, JS 384.75 kB gzip 116.34), `cargo fmt --check`,
+  `cargo clippy --all-targets -- -D warnings`, `cargo test` (**19/19**).
+- Deviations: desktop analysis is `E_ENGINE_UNAVAILABLE` until Sprint 8 (fixtures drive every state); the Figma
+  format + QUALITY sections collapse into one radio list (`start_download` takes one `formatId`); audio targets are
+  inferred from the contract; the ready state adds “Analyze another link”; the output filename is shown read-only;
+  start failure retries via Download; `/queue?job=<id>` highlight is deferred to Sprint 9.
+- Pending manual work: pixel review (screenshots unreadable by the audit model), 1280×1024 resize, keyboard-only pass,
+  and an E2E harness.
+
 ## [Unreleased] — Sprint 6 closed (2026-12-13)
 
 ### Added

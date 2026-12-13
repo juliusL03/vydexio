@@ -32,6 +32,15 @@ pub fn load(app: &AppHandle) -> Result<Settings, AppError> {
     Ok(stored.normalized(default_download_folder(app).to_string_lossy().to_string()))
 }
 
+/// Persists the full settings object. The UI always sends a complete `Settings`
+/// so a partial write can never drop a field.
+pub fn save(app: &AppHandle, settings: &Settings) -> Result<(), AppError> {
+    let store = app.store(STORE_FILE).map_err(store_error)?;
+    store.set(STORE_KEY, serde_json::to_value(settings)?);
+    store.save().map_err(store_error)?;
+    Ok(())
+}
+
 /// Creates the download folder if it is missing. Called during bootstrap.
 pub fn ensure_download_folder(app: &AppHandle) -> Result<PathBuf, AppError> {
     let folder = PathBuf::from(load(app)?.download_folder);

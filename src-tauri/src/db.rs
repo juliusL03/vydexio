@@ -10,8 +10,8 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, Row, params_from_iter};
 use rusqlite_migration::{M, Migrations};
 
-use crate::error::AppError;
-use crate::models::{DownloadStats, LibraryItem, ListLibraryArgs, MediaKind, Page};
+use crate::error::{AppError, ErrorCode};
+use crate::models::{DownloadJob, DownloadStats, LibraryItem, ListLibraryArgs, MediaKind, Page};
 
 const MIGRATIONS: &[M<'static>] = &[M::up(include_str!("db/migrations/0001_init.sql"))];
 
@@ -69,6 +69,88 @@ pub fn download_stats(connection: &Connection) -> Result<DownloadStats, AppError
         },
     )?;
     Ok(stats)
+}
+
+/// Inserts a `waiting` queue row. `output_name` is stored separately because the
+/// title shown in the UI has no extension.
+pub fn insert_download(
+    connection: &Connection,
+    job: &DownloadJob,
+    output_name: &str,
+) -> Result<(), AppError> {
+    connection.execute(
+        "INSERT INTO downloads (
+           id, source_url, source_site, title, media_kind, format_id, quality_label,
+           container, output_name, status, progress, total_bytes, attempt, is_resumable,
+           created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15)",
+        rusqlite::params![
+            job.id,
+            job.source_url,
+            job.source_site,
+            job.title,
+            job.media_kind.as_str(),
+            job.format_id,
+            job.quality_label,
+            job.container,
+            output_name,
+            job.status,
+            job.progress,
+            job.total_bytes
+                .map(|value| value.min(i64::MAX as u64) as i64),
+            job.attempt,
+            if job.is_resumable { 1 } else { 0 },
+            job.created_at,
+        ],
+    )?;
+    Ok(())
+}
+
+fn row_to_download(row: &Row<'_>) -> rusqlite::Result<DownloadJob> {
+    let media_kind: String = row.get("media_kind")?;
+    let error_code: Option<String> = row.get("error_code")?;
+    Ok(DownloadJob {
+        id: row.get("id")?,
+        title: row.get("title")?,
+        source_url: row.get("source_url")?,
+        source_site: row.get("source_site")?,
+        media_kind: MediaKind::from_db(&media_kind),
+        format_id: row.get("format_id")?,
+        quality_label: row.get("quality_label")?,
+        container: row.get("container")?,
+        status: row.get("status")?,
+        progress: row.get("progress")?,
+        speed_bps: row
+            .get::<_, Option<i64>>("speed_bps")?
+            .map(|value| value.max(0) as u64),
+        eta_sec: row
+            .get::<_, Option<i64>>("eta_sec")?
+            .map(|value| value.max(0) as u64),
+        downloaded_bytes: None,
+        total_bytes: row
+            .get::<_, Option<i64>>("total_bytes")?
+            .map(|value| value.max(0) as u64),
+        file_path: row.get("file_path")?,
+        error_code: error_code.as_deref().and_then(ErrorCode::from_wire),
+        error_message: row.get("error_message")?,
+        attempt: row.get::<_, i64>("attempt")?.max(0) as u32,
+        is_resumable: row.get::<_, i64>("is_resumable")? != 0,
+        created_at: row.get("created_at")?,
+        completed_at: row.get("completed_at")?,
+    })
+}
+
+/// Newest-first queue snapshot used by bootstrapping and `list_queue`.
+pub fn list_queue(connection: &Connection) -> Result<Vec<DownloadJob>, AppError> {
+    let mut statement = connection.prepare(
+        "SELECT id, source_url, source_site, title, media_kind, format_id, quality_label,
+                container, status, progress, speed_bps, eta_sec, total_bytes, file_path,
+                error_code, error_message, attempt, is_resumable, created_at, completed_at
+         FROM downloads
+         ORDER BY created_at DESC, id DESC",
+    )?;
+    let rows = statement.query_map([], row_to_download)?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
 /// First run means no history **and** no library rows, so it self-heals.
@@ -403,6 +485,81 @@ mod tests {
         .expect("search page");
         assert_eq!(page.total, 1);
         assert_eq!(page.items[0].title, "100% real");
+    }
+
+    fn sample_job(id: &str) -> DownloadJob {
+        DownloadJob {
+            id: id.into(),
+            title: "Alpine escape".into(),
+            source_url: "https://media.example.org/alpine.mp4".into(),
+            source_site: Some("media.example.org".into()),
+            media_kind: MediaKind::Video,
+            format_id: Some("v-1080".into()),
+            quality_label: None,
+            container: Some("mp4".into()),
+            status: "waiting".into(),
+            progress: 0.0,
+            speed_bps: None,
+            eta_sec: None,
+            downloaded_bytes: None,
+            total_bytes: Some(248_000_000),
+            file_path: None,
+            error_code: None,
+            error_message: None,
+            attempt: 1,
+            is_resumable: true,
+            created_at: 1_000,
+            completed_at: None,
+        }
+    }
+
+    #[test]
+    fn inserts_a_waiting_row_and_lists_it() {
+        let connection = migrated();
+        let job = sample_job("d1");
+        insert_download(&connection, &job, "Alpine escape.mp4").expect("insert");
+
+        let queue = list_queue(&connection).expect("queue");
+        assert_eq!(queue.len(), 1);
+        assert_eq!(queue[0].id, "d1");
+        assert_eq!(queue[0].status, "waiting");
+        assert_eq!(queue[0].title, "Alpine escape");
+        assert_eq!(queue[0].source_site.as_deref(), Some("media.example.org"));
+        assert_eq!(queue[0].total_bytes, Some(248_000_000));
+        assert!(queue[0].is_resumable);
+
+        let output: String = connection
+            .query_row(
+                "SELECT output_name FROM downloads WHERE id = 'd1'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("output name");
+        assert_eq!(output, "Alpine escape.mp4");
+
+        let stats = download_stats(&connection).expect("stats");
+        assert_eq!(stats.active, 1);
+    }
+
+    #[test]
+    fn queue_rows_round_trip_error_fields() {
+        let connection = migrated();
+        connection
+            .execute(
+                "INSERT INTO downloads
+                   (id, source_url, title, media_kind, output_name, status, progress, attempt,
+                    is_resumable, created_at, updated_at, error_code, error_message)
+                 VALUES ('d2','https://example.com/a.mp4','A','video','a.mp4','failed',0.5,2,0,5,5,
+                         'E_NETWORK','Connection reset')",
+                [],
+            )
+            .expect("insert failed row");
+
+        let queue = list_queue(&connection).expect("queue");
+        assert_eq!(queue[0].error_code, Some(ErrorCode::Network));
+        assert_eq!(queue[0].error_message.as_deref(), Some("Connection reset"));
+        assert_eq!(queue[0].attempt, 2);
+        assert!(!queue[0].is_resumable);
     }
 
     #[test]

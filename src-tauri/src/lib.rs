@@ -1,8 +1,8 @@
 //! Vydexio shell.
 //!
-//! Sprint 6 opens the local database, prepares settings and exposes the
-//! `app_bootstrap` / `list_library` / file-action commands described in
-//! `docs/architecture/INTEGRATION_CONTRACTS.md`.
+//! Sprint 7 adds the New Download commands (`analyze_url`, `start_download`,
+//! `list_queue`, `choose_download_folder`) on top of the Sprint 6 shell, all
+//! described in `docs/architecture/INTEGRATION_CONTRACTS.md`.
 
 mod commands;
 mod db;
@@ -11,6 +11,7 @@ mod models;
 mod settings;
 mod state;
 mod storage;
+mod url_policy;
 
 use std::sync::Mutex;
 
@@ -46,6 +47,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_bootstrap,
+            commands::analyze_url,
+            commands::start_download,
+            commands::list_queue,
+            commands::choose_download_folder,
             commands::list_library,
             commands::open_file,
             commands::reveal_in_folder,

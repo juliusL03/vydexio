@@ -95,6 +95,23 @@
   .vy-progress[data-state="completed"]::-webkit-progress-value {
     background-color: var(--color-success);
   }
+
+  /* Analysis progress (`3:3764`): a fixed 50% fill sweeps the track. Width is
+     static, so the idle → analyzing → ready transition never shifts layout and
+     no inline style is needed (CSP `style-src 'self'`). */
+  .vy-analyze-bar {
+    animation: vy-analyze-sweep 1.4s var(--ease-out-brand) infinite;
+  }
+}
+
+@keyframes vy-analyze-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(200%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

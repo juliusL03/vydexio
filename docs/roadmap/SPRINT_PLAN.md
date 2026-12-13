@@ -278,18 +278,25 @@ green. Rust owns the schema and four commands (`app_bootstrap`, `list_library`, 
 
 ---
 
-### Sprint 7 — New Download UI (M4)
+### Sprint 7 — New Download UI (M4) — **CLOSED 2026-12-13**
 
 **Goal:** the whole analysis UX, wired to fixtures. No network.
 
-- [ ] `UrlAnalyzer` + paste + cancel
-- [ ] Six states: idle, analyzing, ready-video, ready-audio, unsupported, unavailable, restricted (+ network error)
-- [ ] `SourceSummary`, `VideoFormatList`, `AudioConversionList`, sticky start footer
-- [ ] Fixture service returning each state deterministically (query param or dev toggle)
-- [ ] `start_download` creates a `waiting` row (engine not required yet)
+- [x] `UrlAnalyzer` + paste + cancel
+- [x] Six states: idle, analyzing, ready-video, ready-audio, unsupported, unavailable, restricted (+ network error)
+- [x] `SourceSummary`, `VideoFormatList`, `AudioConversionList`, `FormatPicker`, save footer (`SaveToDevice`)
+- [x] Fixture service returning each state deterministically (`?analyze=…`, optional `?analyzeDelay=ms`)
+- [x] `start_download` creates a `waiting` row (engine not required yet)
 
-**Exit:** every designed state reachable and screenshot-comparable; double-click Start creates one job.
-**Risk:** format label density at 1024 — verify early.
+**Exit:** every designed state reachable and screenshot-comparable; double-click Start creates one job. Screenshot
+comparison itself is pending a human/image-capable pass (recorded in the page spec).
+**Evidence:** `pnpm test` 159/159 across 26 files (36 new: 22 reducer, 14 route); `cargo test` 19/19; lint/clippy zero
+warnings; production build green. Rust adds `url_policy.rs`, `analyze_url`, `start_download`, `list_queue`,
+`choose_download_folder` and `db::insert_download`/`list_queue`.
+**Deviation:** desktop `analyze_url` returns `E_ENGINE_UNAVAILABLE` until Sprint 8 (fixtures drive the UI in browser
+and tests); format/quality sections collapsed into one radio list; audio targets inferred from the contract; ready adds
+“Analyze another link”; `?job=` queue highlight deferred to Sprint 9.
+**Risk (residual):** format label density at 1024 — manual resize pass still pending.
 
 ---
 

@@ -1,6 +1,22 @@
 import { isTauri, invoke } from "@tauri-apps/api/core";
-import { createFixtureOverview, fixtureScenario } from "@/lib/fixtures";
-import type { AppError, LibraryItem, ListLibraryArgs, Page, Settings } from "@/types/ipc";
+import {
+  FixtureCommandError,
+  createFixtureOverview,
+  fixtureAnalyze,
+  fixtureChooseFolder,
+  fixtureQueue,
+  fixtureScenario,
+  fixtureStartDownload,
+} from "@/lib/fixtures";
+import type {
+  AnalyzeArgs,
+  AppError,
+  LibraryItem,
+  ListLibraryArgs,
+  Page,
+  Settings,
+  StartDownloadArgs,
+} from "@/types/ipc";
 
 /**
  * The only place the UI talks to Tauri. Every command payload wraps its
@@ -16,6 +32,10 @@ export async function invokeCommand<T>(
 ): Promise<T> {
   if (isTauri()) {
     return invoke<T>(command, args === undefined ? undefined : { args });
+  }
+  if (command === "analyze_url") {
+    const request = (args ?? {}) as unknown as AnalyzeArgs;
+    return (await fixtureAnalyze(request.url)) as T;
   }
   return fixtureInvoke<T>(command, args);
 }
@@ -39,16 +59,6 @@ export function normalizeError(error: unknown): AppError {
   };
 }
 
-class FixtureCommandError extends Error {
-  readonly code = "E_ENGINE_UNAVAILABLE" as const;
-  readonly retryable = false;
-
-  constructor(message: string) {
-    super(message);
-    this.name = "FixtureCommandError";
-  }
-}
-
 function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
   const overview = createFixtureOverview(fixtureScenario());
 
@@ -69,6 +79,12 @@ function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
       };
       return page as T;
     }
+    case "start_download":
+      return fixtureStartDownload((args ?? {}) as unknown as StartDownloadArgs) as T;
+    case "list_queue":
+      return fixtureQueue() as T;
+    case "choose_download_folder":
+      return fixtureChooseFolder(overview.bootstrap.settings) as T;
     case "get_settings":
       return overview.bootstrap.settings as T;
     case "get_storage_stats":
@@ -81,6 +97,10 @@ function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
     case "reveal_in_folder":
       return { ok: true } as T;
     default:
-      throw new FixtureCommandError("That action is not available in the browser preview.");
+      throw new FixtureCommandError({
+        code: "E_ENGINE_UNAVAILABLE",
+        message: "That action is not available in the browser preview.",
+        retryable: false,
+      });
   }
 }

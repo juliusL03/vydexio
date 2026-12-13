@@ -19,5 +19,8 @@ export function validateMediaUrl(value: string): string | null {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return "Only http:// and https:// links are supported.";
   }
+  if (parsed.username.length > 0 || parsed.password.length > 0) {
+    return "Links with a username or password are not supported.";
+  }
   return null;
 }
