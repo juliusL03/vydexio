@@ -39,6 +39,31 @@ export function FileActionsMenu({
   );
 }
 
+/**
+ * Overview recent-row menu (`3:1286`): the subset of `FileActionsMenu` that the
+ * route can honour today — open the file or reveal it. Kept separate so no
+ * inert menu items are shown for actions that need a download/library row.
+ */
+export function RecentFileMenu({
+  trigger,
+  onOpenFile,
+  onOpenFolder,
+}: TriggerProps & {
+  readonly onOpenFile?: () => void;
+  readonly onOpenFolder?: () => void;
+}) {
+  return (
+    <Menu label="Recent file actions" panelClassName="w-[240px] gap-1 p-2" trigger={trigger}>
+      <MenuItem className="h-9" icon="play" onSelect={onOpenFile}>
+        Open file
+      </MenuItem>
+      <MenuItem className="h-9" icon="folder" onSelect={onOpenFolder}>
+        Open containing folder
+      </MenuItem>
+    </Menu>
+  );
+}
+
 export type DateSortOption = "all" | "today" | "7d" | "30d" | "newest" | "oldest" | "largest";
 
 const dateSortLabels: ReadonlyArray<readonly [DateSortOption, string]> = [

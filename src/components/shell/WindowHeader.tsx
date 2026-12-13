@@ -6,7 +6,7 @@ import { routeTitles } from "./navigation";
 import type { WindowPlatform } from "./platform";
 
 type WindowHeaderProps = {
-  /** Placeholder until `app_bootstrap` lands (Sprint 6). */
+  /** Live count from `app_bootstrap`; `undefined` while it is loading. */
   readonly activeDownloads?: number | undefined;
   readonly platform?: WindowPlatform | undefined;
 };
@@ -15,7 +15,7 @@ type WindowHeaderProps = {
  * Fixed 72px header (`3:343`): 14px/600 page title at the 32px inset, then the
  * activity indicator and 32×32 buttons at a 16px gap, then window controls.
  */
-export function WindowHeader({ activeDownloads = 2, platform }: WindowHeaderProps) {
+export function WindowHeader({ activeDownloads, platform }: WindowHeaderProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const title = routeTitles[pathname] ?? "Vydexio";

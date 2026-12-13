@@ -3,6 +3,56 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 6 closed (2026-12-13)
+
+### Added
+- Rust SQLite layer: `src-tauri/src/db.rs` + `db/migrations/0001_init.sql` — `downloads`, `history`,
+  `library_items`, `job_events` and a `schema_migrations` mirror; WAL/synchronous/foreign-key/busy-timeout pragmas;
+  forward-only migrations via `PRAGMA user_version` (`rusqlite_migration`). Includes a one-statement stats aggregate,
+  self-healing `first_run`, escaped `LIKE` search and cursor paging by `(added_at, id)`.
+- Rust commands (`src-tauri/src/commands.rs`): `app_bootstrap` (settings, entitlement, storage, stats, firstRun,
+  engine status), `list_library`, `open_file`, `reveal_in_folder`. File actions enforce provenance (download-root
+  containment or an indexed library row). `src-tauri/src/{error,models,settings,state,storage}.rs` hold the typed
+  `AppError`, camelCase IPC models, store-backed settings, shared state and symlink-safe storage accounting.
+- Frontend IPC boundary: `src/types/ipc.ts` (contract mirror), `src/lib/ipc.ts` (`invoke` under `{ args }` plus
+  fixtures outside Tauri), `src/lib/format.ts`, `src/lib/media-url.ts`, `src/lib/fixtures.ts`.
+- Server state: `src/providers/BootstrapProvider.tsx` + `bootstrap-context.ts` using TanStack Query; one bootstrap
+  query and `list_library(limit 6)`, degrades to empty recents if the library page fails.
+- Overview page (`src/routes/overview/`): `OverviewView`, `Welcome`, `QuickDownloadCard`, `RecentList`,
+  `WorkspaceCard` and the route container. Supports normal, first-run (`3:4293`), empty recents (`3:4464`), loading
+  (`—` cards), engine-unavailable and bootstrap-error/retry states; Analyze hands `?url=…` to New Download without
+  analyzing.
+- `EmptyState` `variant="inline"` measured from `3:4464` (48px vertical padding, 32px icon, 20px/600 title,
+  160px action).
+- `RecentFileMenu` (`src/components/menus/Menus.tsx`) — the Open file / Open containing folder subset used by recent
+  rows.
+- Shell wiring: `StorageSummary`, `LocalStatusBar`, `AppShell` and `ActivityIndicator` now read live bootstrap values;
+  the activity indicator shows “Checking downloads…” while the request is in flight.
+- Tests: `src/routes/overview/overview.test.tsx` (normal, first-run, empty, engine-unavailable, loading, bootstrap
+  error, URL validation, clipboard success/denial, row open/reveal/missing) and an `EmptyState` inline-variant test.
+- Deterministic browser scenarios: `?scenario=normal|first-run|empty|engine-unavailable`.
+
+### Changed
+- `App` now creates one `QueryClient` per mount and wraps the shell in `QueryClientProvider` + `BootstrapProvider`.
+- `src-tauri/Cargo.toml`: adds `rusqlite` (bundled), `rusqlite_migration`, `fs2`, `serde`, `serde_json`; dev
+  `tempfile`. `src-tauri/src/lib.rs` opens/migrates the database, ensures the download folder and registers the new
+  commands.
+- `package.json`: adds `@tanstack/react-query` 5.108.7 (ADR-008).
+- `docs/architecture/INTEGRATION_CONTRACTS.md`: `BootstrapPayload.stats`/`firstRun` and the `{ args }` invocation
+  convention documented.
+- Overview page spec, `COMPONENT_CATALOG.md` and `DESIGN_TOKENS.md` updated with the implemented components/geometry.
+
+### Notes
+- Verified: `pnpm format:check`, `pnpm typecheck`, `pnpm lint` (**zero warnings**), `pnpm test` (**123/123**, 24
+  files), `pnpm build` (CSS 31.68 kB gzip 7.21, JS 356.36 kB gzip 109.41), `cargo fmt --check`,
+  `cargo clippy --all-targets -- -D warnings`, `cargo test` (**10/10**).
+- Debug builds report `engine: "ready"`; release builds report `"unavailable"` until the Python engine ships in
+  Sprint 8 (documented deviation). The UI handles both states.
+- Deviations: the `3:1334` 28px shield uses the shared 32px icon step; recents use `RecentFileMenu` rather than the
+  full `FileActionsMenu`; `#2B2947`/`#33433D` recents tints remain unnamed and unused (`bg-thumb` is used).
+- Raster screenshots are unreadable by this model; visual parity is based on `get_design_context` geometry and still
+  needs a human/image-capable pass. 1280/1024 manual resize and E2E remain pending.
+
 ## [Unreleased] — Sprint 5 closed (2026-12-12)
 
 ### Added

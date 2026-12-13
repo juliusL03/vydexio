@@ -41,4 +41,24 @@ describe("EmptyState", () => {
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("uses the measured inline variant for Overview recents", () => {
+    render(
+      <EmptyState
+        actionLabel="New Download"
+        description="Paste a supported media URL above."
+        icon="download"
+        title="Your first download starts here."
+        variant="inline"
+      />,
+    );
+
+    const heading = screen.getByRole("heading", {
+      level: 2,
+      name: "Your first download starts here.",
+    });
+    expect(heading).toHaveClass("text-h3", "font-semibold");
+    expect(heading.parentElement).toHaveClass("py-12", "rounded-lg", "border-border");
+    expect(screen.getByRole("button", { name: "New Download" })).toHaveClass("w-40");
+  });
 });

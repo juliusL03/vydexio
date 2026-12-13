@@ -2,8 +2,8 @@
 
 > Update at the end of every milestone. Keep it short and current.
 
-**Last updated:** 2026-12-12
-**Phase:** **Sprint 5 complete** (data display, M2) · Sprint 6 next
+**Last updated:** 2026-12-13
+**Phase:** **Sprint 6 complete** (Overview, M3) · Sprint 7 next
 
 ## Figma access
 
@@ -11,7 +11,7 @@
 |---|---|
 | MCP server | `figma` → `https://mcp.figma.com/mcp`, configured in project `opencode.json` |
 | Auth | `whoami` — `julius legaspi`, Team plan, **Full** seat, `code_layers_enabled: true` |
-| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0), `9f79f9ca-…` (Sprints 3–4), `e5aec088-…` (Sprint 5) |
+| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0), `9f79f9ca-…` (Sprints 3–4), `e5aec088-…` (Sprint 5), `2abbb605-…` (Sprint 6) |
 | Pages | 8 · **108 top-level frames** · 8 real screens · 8 dialog frames (the brief said 9 — see Sprint 4 notes) |
 | Writes | None. The file was not modified. |
 
@@ -56,6 +56,19 @@ Arrow/Home/End keyboard navigation, the three composed menus (file actions, date
 measured `EmptyState` panel. Destructive dialogs default focus to the safe action. All are exercised in the
 `/dev/components` gallery and in tests. The brief's "9 dialogs" is a count discrepancy: `PAGE 04` has eight real
 dialog frames; the design-system board adds the Information/Destructive types only.
+
+**Milestone 2 — Sprint 5 complete (2026-12-12).** Data-display components now exist: `MediaThumb`, `MediaRow`,
+`MediaCard`, `Table`, `StatCard`, `ViewToggle` and `Skeleton`, with the `bg-thumb` token measured from the media
+previews. They are exercised by tests and the dev gallery; no page composes them yet.
+
+**Milestone 3 — Sprint 6 complete (2026-12-13).** The first real screen is live. Rust owns the SQLite schema
+(`0001_init.sql`), opens/migrates it at startup, loads settings from `tauri-plugin-store`, and exposes
+`app_bootstrap`, `list_library`, `open_file` and `reveal_in_folder`. Bootstrap returns storage, a one-query
+`stats` aggregate and a self-healing `firstRun` flag. The Overview composes `Welcome`, `QuickDownloadCard`
+(handoff to `/new-download?url=…`, no inline analysis), the stats row, `RecentList` (44px rows, missing-file state,
+per-row menu) and `WorkspaceCard`, plus first-run (`3:4293`), empty-recents, loading, engine-unavailable and
+bootstrap-error states. TanStack Query (ADR-008) owns bootstrap/server state; deterministic fixtures drive the
+browser preview (`?scenario=first-run|empty|engine-unavailable`).
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
@@ -146,6 +159,25 @@ dialog frames; the design-system board adds the Information/Destructive types on
 | New token | `--color-thumb` `#29394A` (`bg-thumb`), measured from `3:3370`/`3:9298` |
 | Dependencies | **No new runtime packages.** |
 
+## Sprint 6 evidence (verified)
+
+| Check | Result |
+|---|---|
+| `pnpm format:check` | pass (Prettier 3) |
+| `pnpm typecheck` | pass (`tsc --noEmit`, TS 6 strict) |
+| `pnpm lint` | pass (ESLint 10, **zero warnings**) |
+| `pnpm test` | pass — **123/123 across 24 files** (previous suites + OverviewView/QuickDownloadCard/RecentList/OverviewPage states + EmptyState inline) |
+| `pnpm build` | pass — Vite 8 production build (CSS **31.68 kB** gzip 7.21, JS **356.36 kB** gzip 109.41) |
+| Gallery exclusion | Overview production copy is intentionally present; the `#/dev/components` route stays dev-only |
+| `cargo fmt -- --check` | pass |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| `cargo test` | pass — **10/10** (migrations/version log, first-run both directions, stats aggregate, cursor paging, escaped LIKE search, oldest sort, folder walk, settings defaults/clamping) |
+| Rust IPC | `app_bootstrap`, `list_library`, `open_file`, `reveal_in_folder`; typed `AppError`; `{ args }` single-argument convention |
+| Database | `src-tauri/src/db.rs` + `db/migrations/0001_init.sql`; WAL/synchronous/foreign_keys/busy_timeout; `rusqlite_migration` via `user_version` |
+| Overview states | normal, first run, empty recents, engine unavailable, loading (`—`), bootstrap error + retry; fixtures selectable with `?scenario=…` |
+| New dependency | `@tanstack/react-query` 5.108.7 (ADR-008); Rust adds `rusqlite`, `rusqlite_migration`, `fs2`, `serde`, `serde_json`, dev `tempfile` |
+| Visual caveat | Raster screenshots are unreadable by the audit model; geometry comes from `get_design_context`. Human image review is still pending (see Blockers). |
+
 ## Environment — verified 2026-12-09
 
 | Tool | Version | Source |
@@ -168,11 +200,13 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 | # | Remaining gap | Impact | Owner |
 |---|---|---|---|
-| 1 | Pixel-level Figma verification not done | Milestone 2 sign-off needs a human/image-capable pass | Design review |
+| 1 | Pixel-level Figma verification not done | Milestone 2/3 sign-off needs a human/image-capable pass | Design review |
 | 2 | Disk free ~20 GiB; Rust `target/` is large | Local release builds may run out of space | Dev env — `cargo clean` between milestones |
 | 3 | Windows still uses native decorations while the header draws the designed cluster | Duplicate caption buttons until the S17 packaging pass | Sprint 17 |
 | 4 | `Checkbox` and `Tooltip` are inferred (no Figma node) | Visual drift risk when a designed screen first uses them | Sprint 9 review |
 | 5 | Overlay/menu keyboard behaviour is inferred (no prototype) | Interaction may differ from the intended design | Manual review |
+| 6 | Overview 1280/1024 layouts not manually resized; no E2E harness yet | Two acceptance items remain pending; component tests cover behaviour | Sprint 15 hardening |
+| 7 | `3:1334` shield is drawn at 28px but uses the shared 32px icon size | 4px visual difference on the workspace card | Design review |
 
 ## Known limitations of the audit
 
@@ -183,13 +217,16 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 - Motion values ("Typography and motion" section) were not extracted.
 - `#29394A` is now the `--color-thumb` token (media preview fill, Sprint 5). `#2B2947` and `#33433D` still have no
   confirmed variable names and are unused.
+- Sprint 6 deviations recorded in the page spec: the `3:1334` 28px shield uses the 32px icon step; recent rows use
+  the two-action `RecentFileMenu`; empty recents reuses `EmptyState variant="inline"`; engine status is debug-ready /
+  release-unavailable until Sprint 8.
 
 ## Design gaps that must be resolved before affected milestones
 
 | Gap | Blocks |
 |---|---|
 | Empty queue state | M6 |
-| Engine unavailable / offline / disk-full / duplicate states | M4–M6 |
+| Engine unavailable / offline / disk-full / duplicate states | M4–M6 (Overview engine branch implemented as a documented deviation) |
 | Missing-file library state | M7 |
 | Light theme variables (or drop the toggle) | M1–M2 |
 | Compact (1024) variants for Queue/History/Library | M6–M7 |
@@ -197,10 +234,11 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Sprint 6 — Overview (M3).** Add the `app_bootstrap` command (settings, entitlement, queue, storage, engine
-   status, firstRun), then build the first real screen: `QuickDownloadCard` handing the URL to `/new-download` (no
-   inline analyze), the stats row + recent activity above the fold, and the first-run `3:4293` state. Handle the
-   engine-unavailable case explicitly (disabled card + reason).
-2. Sprint 5 evidence is recorded above; commit and push it, then confirm the `ci` workflow stays green.
-3. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~20 GiB free.
-4. Before Milestone 2 sign-off, do a human/image-capable pixel pass against the Figma frames (see Known limitations).
+1. **Sprint 7 — New Download UI (M4).** Read `docs/pages/02-new-download/` and the Figma frames, then build the
+   analysis UX against fixtures: URL prefill from `?url=…`, analyze states (ok/restricted/unavailable/unsupported),
+   format and audio-target selection, output name, and the handoff into `start_download` (contract only; engine
+   lands in Sprint 8).
+2. Run a human/image-capable pixel pass on `3:281`, `3:4293` and `3:4464` and record the result in the page-spec
+   verification log (Blockers #1).
+3. Manual resize pass at 1280×800 and 1024×768 for the Overview; note any overflow fixes (Blockers #6).
+4. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~20 GiB free.

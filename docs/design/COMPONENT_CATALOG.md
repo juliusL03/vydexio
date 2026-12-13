@@ -110,7 +110,27 @@ restore the opener's focus and set `body.vy-modal-open`. Menus support Arrow/Hom
 pointerdown and return focus to the trigger. Toast placement (bottom-right), the 4 s timer and the 3-toast cap are
 inferred product choices — there is no interactive prototype.
 
-## Dependency order for Milestone 2
+## Tier 4 — page composition (Sprint 6, Overview)
+
+These are screen components, not shared primitives: they live in `src/routes/<screen>/` and compose Tier 0–3
+components. Only promote one to `src/components/` when a second screen reuses it.
+
+| Component | Figma node | Composes | Notes |
+|---|---|---|---|
+| `OverviewView` | `3:281` | `Welcome`, `QuickDownloadCard`, `StatCard`, `RecentList`, `WorkspaceCard`, `EmptyState` | Pure view: receives bootstrap + `LibraryItem[]`, emits navigation and file actions. No IPC |
+| `Welcome` | `3:1233` | — | 30px/600 headline + 14px `Secondary` line, 8px gap; shared by normal and first-run |
+| `QuickDownloadCard` | `3:1236` | `Input`, `Button`, `Icon` | Scheme validation, clipboard paste, Cmd/Ctrl+V, disabled engine reason; hands `?url=…` to `/new-download` |
+| `RecentList` | `3:1280` | `MediaRow`, `MediaThumb`, `RecentFileMenu`, `EmptyState` | Max 6 rows; 64×44 thumb; missing files render disabled without a menu |
+| `WorkspaceCard` | `3:1334` | `Icon`, `Button` | 288px at ≥1280, full width below; folder path reveals, `Open Media Library` navigates |
+| `RecentFileMenu` | `3:1290` | `Menu` | Two-action subset (Open file / Open containing folder) of `FileActionsMenu` |
+
+**Rules** — `OverviewView` is pure and takes handlers, so states are testable without Tauri. The route container
+(`src/routes/overview/index.tsx`) owns the bootstrap query, null-state guards and `invoke` calls. Loading renders
+`—` stat values and a recents skeleton; bootstrap failure renders an inline retry panel. The first-run variant
+(`3:4293`) replaces the stats row with an `EmptyState variant="inline"`; empty recents use the same inline variant
+(`3:4464`). The engine-unavailable card is a documented deviation — no Figma frame exists.
+
+## Dependency order for Milestones 2–3
 
 ```
 Icon → Badge → Button → Input → Switch/Checkbox/Select → ProgressBar → Tooltip
@@ -118,6 +138,7 @@ Icon → Badge → Button → Input → Switch/Checkbox/Select → ProgressBar �
   → StorageSummary → ProfileGuest → Sidebar → WindowHeader → LocalStatusBar → AppShell
   → MediaThumb → MediaRow/MediaCard → Table → EmptyState → StatCard
   → Dialog (+8 designed dialogs) → Menu (3 composed) → Toast → EmptyState
+  → Welcome → QuickDownloadCard → RecentList → WorkspaceCard → OverviewView
 ```
 
 ## Conventions

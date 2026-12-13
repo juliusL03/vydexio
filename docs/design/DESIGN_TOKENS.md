@@ -128,6 +128,16 @@ Tailwind colour utilities work and the strict CSP (`style-src 'self'`) stays val
 `COMPONENT_CATALOG.md`. Supported sizes are 16, 18, 20, 24 (default), 32 and 40px; Sprint 4 added 32/40 for dialog
 headings and empty states.
 
+## Sprint 6 usage note (Overview)
+
+**No new tokens.** The Overview composes existing tokens only. Verified usage: `--color-surface` for the quick-download
+card, stats cards and workspace card; `--color-border` for their 1px outlines; `--color-elevated` for the URL input and
+the recent-row hover; `--color-selection` for the active row; `--color-thumb` for the 64×44 recent thumbnails;
+`--color-primary` for Analyze and the primary stat icon; `--color-text`/`--color-text-secondary` for the type scale;
+`--radius-lg` for cards and the inline empty state; `--spacing-2/3/4/6/8` for the measured gaps. Type sizes stay on the
+existing scale (30px welcome headline, 24px stat value, 14px body, 12px captions). The two remaining recents tints
+(`#2B2947`, `#33433D`) are still unnamed and unused.
+
 ## Tailwind v4 mapping
 
 ```css

@@ -1,6 +1,9 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/shell/AppShell";
 import { ToastProvider } from "@/components/ui/toast/Toast";
+import { BootstrapProvider } from "@/providers/BootstrapProvider";
 import { AccountLicensePage } from "@/routes/account-license";
 import { ComponentGalleryPage } from "@/routes/dev-components";
 import { DownloadHistoryPage } from "@/routes/download-history";
@@ -11,31 +14,48 @@ import { NewDownloadPage } from "@/routes/new-download";
 import { OverviewPage } from "@/routes/overview";
 import { SettingsPage } from "@/routes/settings";
 
+function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: 1,
+        refetchOnWindowFocus: false,
+      },
+    },
+  });
+}
+
 /**
  * HashRouter, not BrowserRouter: the production build is served from a custom
  * asset protocol that has no history fallback, so a deep link must live in the hash.
  */
 export function App() {
+  const [queryClient] = useState(createQueryClient);
+
   return (
-    <HashRouter>
-      <ToastProvider>
-        <AppShell>
-          <Routes>
-            <Route path="/" element={<OverviewPage />} />
-            <Route path="/new-download" element={<NewDownloadPage />} />
-            <Route path="/queue" element={<DownloadQueuePage />} />
-            <Route path="/history" element={<DownloadHistoryPage />} />
-            <Route path="/library" element={<MediaLibraryPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/account" element={<AccountLicensePage />} />
-            <Route path="/pricing" element={<FuturePricingPage />} />
-            {import.meta.env.DEV && (
-              <Route path="/dev/components" element={<ComponentGalleryPage />} />
-            )}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </AppShell>
-      </ToastProvider>
-    </HashRouter>
+    <QueryClientProvider client={queryClient}>
+      <BootstrapProvider>
+        <ToastProvider>
+          <HashRouter>
+            <AppShell>
+              <Routes>
+                <Route path="/" element={<OverviewPage />} />
+                <Route path="/new-download" element={<NewDownloadPage />} />
+                <Route path="/queue" element={<DownloadQueuePage />} />
+                <Route path="/history" element={<DownloadHistoryPage />} />
+                <Route path="/library" element={<MediaLibraryPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/account" element={<AccountLicensePage />} />
+                <Route path="/pricing" element={<FuturePricingPage />} />
+                {import.meta.env.DEV && (
+                  <Route path="/dev/components" element={<ComponentGalleryPage />} />
+                )}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </AppShell>
+          </HashRouter>
+        </ToastProvider>
+      </BootstrapProvider>
+    </QueryClientProvider>
   );
 }

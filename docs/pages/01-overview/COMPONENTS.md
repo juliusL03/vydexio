@@ -27,9 +27,21 @@ Only the components below. Anything else is a shared component you must reuse fi
 
 ### `RecentList`
 - **Figma:** `Recent activity and workspace` `3:1280`
-- **Props:** `{ items: LibraryItem[]; onOpen; onReveal; onRemove?; emptyState?: ReactNode }`
-- **Rules:** max 6 rows; each row is a shared `MediaRow`; per-row menu uses `FileActionsMenu`.
-  Missing files render disabled with "Missing on disk".
+- **Props:** `{ items: LibraryItem[]; onOpen; onReveal; onViewHistory; empty?: ReactNode; loading? }`
+- **Rules:** max 6 rows; each row is a shared `MediaRow`; per-row menu uses `RecentFileMenu`
+  (the Open file / Open containing folder subset of `FileActionsMenu`). Missing files render disabled with
+  "Missing on disk" and no menu.
+- **Implementation:** `src/routes/overview/RecentList.tsx`, `src/routes/overview/OverviewView.tsx`.
+
+### `WorkspaceCard`
+- **Figma:** `3:1334` inside `3:1281`
+- **Props:** `{ folderPath: string; onRevealFolder; onOpenLibrary }`
+- **Rules:** 288px wide at ≥1280 (full-width below), `Surface` + 12px radius, 24px padding; the folder path is the
+  reveal action and `Open Media Library` navigates to `/library`.
+
+### `Welcome`
+- **Figma:** `3:1233`
+- **Rules:** 30px/600 headline and one 14px `Secondary` line, 8px gap; shared by the normal and first-run variants.
 
 ## Shared components used
 
@@ -41,21 +53,22 @@ Only the components below. Anything else is a shared component you must reuse fi
 | `Button` (`Primary`, `Secondary`) | Analyze, Open folder |
 | `Input` (Default/Focused/Error) | URL field |
 | `IconButton` | Header actions |
-| `FileActionsMenu` | Per-row actions |
+| `RecentFileMenu` | Per-row actions |
 | `StorageSummary` | Sidebar storage block |
 | `ProfileGuest` | Sidebar identity |
-| `EmptyState` | Empty recents (proposed shared component) |
+| `EmptyState` (`variant="inline"`) | Empty recents (`3:4464`) |
 
 ## Composition sketch
 
 ```
-OverviewPage
-├── LocalStatusBar
-├── Welcome
-├── QuickDownloadCard
-├── StatCard × 3
-└── RecentList
-    └── MediaRow × n ── FileActionsMenu
+OverviewPage (route: fetch + navigation)
+└── OverviewView (pure)
+    ├── Welcome
+    ├── QuickDownloadCard
+    ├── StatCard × 3            (normal / empty)
+    │   or EmptyState inline    (first run)
+    └── RecentList + WorkspaceCard
+        └── MediaRow × n ── RecentFileMenu
 ```
 
 ## Props that must not exist

@@ -8,14 +8,37 @@ type EmptyStateProps = {
   readonly description: string;
   readonly actionLabel?: string;
   readonly onAction?: () => void;
+  /**
+   * `default` is the tall History/Library panel (`3:4679`/`3:4885`); `inline` is
+   * the measured Overview recents placeholder `3:4464` (48px vertical padding,
+   * 32px icon, 20px title).
+   */
+  readonly variant?: "default" | "inline";
   readonly className?: string;
 };
 
+const VARIANTS = {
+  default: {
+    root: "gap-4 px-6 py-36",
+    icon: 40,
+    title: "text-empty-title",
+    description: "text-body",
+    action: "mt-1 w-44",
+  },
+  inline: {
+    root: "gap-4 px-6 py-12",
+    icon: 32,
+    title: "text-h3",
+    description: "text-label",
+    action: "mt-1 w-40",
+  },
+} as const;
+
 /**
- * `3:4679` (History) and `3:4885` (Media Library): full-width `Surface` panel,
- * 1px `Border`, 12px radius, centred 40px icon, 24px/600 title, 14px `Secondary`
- * description and an optional 176×40 primary action. The 144px vertical padding
- * is what centres the block inside the 475px content area.
+ * `3:4679` (History), `3:4885` (Media Library) and `3:4464` (Overview recents):
+ * full-width `Surface` panel, 1px `Border`, 12px radius, centred icon, title,
+ * `Secondary` description and an optional primary action. The default 144px
+ * vertical padding centres the block inside the 475px content area.
  */
 export function EmptyState({
   icon,
@@ -23,20 +46,24 @@ export function EmptyState({
   description,
   actionLabel,
   onAction,
+  variant = "default",
   className,
 }: EmptyStateProps) {
+  const styles = VARIANTS[variant];
+
   return (
     <div
       className={cx(
-        "flex flex-col items-center gap-4 overflow-clip rounded-lg border border-border bg-surface px-6 py-36 text-center",
+        "flex flex-col items-center overflow-clip rounded-lg border border-border bg-surface text-center",
+        styles.root,
         className,
       )}
     >
-      <Icon className="text-text-secondary" name={icon} size={40} />
-      <h2 className="text-empty-title font-semibold text-text">{title}</h2>
-      <p className="max-w-[423px] text-body text-text-secondary">{description}</p>
+      <Icon className="text-text-secondary" name={icon} size={styles.icon} />
+      <h2 className={cx("font-semibold text-text", styles.title)}>{title}</h2>
+      <p className={cx("max-w-[423px] text-text-secondary", styles.description)}>{description}</p>
       {actionLabel && (
-        <Button className="mt-1 w-44" onClick={onAction}>
+        <Button className={styles.action} onClick={onAction}>
           {actionLabel}
         </Button>
       )}

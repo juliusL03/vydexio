@@ -8,6 +8,9 @@ until it is deliberately revised.
 
 All commands are `async`, take a single serializable argument object, and return `Result<T, AppError>`.
 
+The renderer wraps that object under `args`: `invoke(command, { args })`, and passes `undefined` for no-argument
+commands. `src/lib/ipc.ts` is the only call site, so the convention is enforced in one place.
+
 | Command | Args | Returns |
 |---|---|---|
 | `app_bootstrap` | — | `BootstrapPayload` |
@@ -61,6 +64,12 @@ export type ErrorCode =
   | "E_PERMISSION" | "E_PATH_INVALID" | "E_DISK_FULL" | "E_IO"
   | "E_FFMPEG" | "E_CANCELED" | "E_ENGINE_UNAVAILABLE" | "E_ENGINE_CRASH" | "E_INTERNAL";
 
+export interface DownloadStats {
+  total: number;              // history rows
+  completed: number;          // history rows with outcome "completed"
+  active: number;             // downloads not completed/failed/canceled
+}
+
 export interface BootstrapPayload {
   appVersion: string;
   engine: "ready" | "unavailable";
@@ -68,6 +77,8 @@ export interface BootstrapPayload {
   entitlement: Entitlement;
   queue: DownloadJob[];
   storage: StorageStats;
+  stats: DownloadStats;       // one SQL aggregate; never counted in the renderer
+  firstRun: boolean;          // no history rows AND no library rows
 }
 
 export interface MediaFormat {
