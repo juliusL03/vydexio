@@ -55,12 +55,19 @@ Full Xcode is **not** installed and is **not** required: Command Line Tools prov
 ```sh
 ./scripts/setup-dev.sh   # verify toolchain (never installs)
 ./scripts/dev.sh         # desktop app for manual testing (+ HMR); --web for a browser
+./scripts/build-engine.sh # build + stage the Python sidecar (required before a release bundle)
 pnpm install             # JS deps
 pnpm tauri dev           # desktop app with HMR (no preflight checks)
 pnpm test                # vitest
 pnpm lint                # eslint
 pnpm typecheck           # tsc --noEmit
 pnpm build               # typecheck + Vite production build
+engine/.venv/bin/python -m pytest engine/tests   # engine tests
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
+
+The Python engine lives in `engine/` (`vydexio_engine` package + `tests/`). `cargo` gates work before it is built
+because `src-tauri/engine-dist/.gitkeep` keeps Tauri's `bundle.resources` path valid; a **release bundle** needs
+`./scripts/build-engine.sh` first (Windows CI builds it via `python engine/build/build.py`). See ADR-014.

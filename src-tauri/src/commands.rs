@@ -9,26 +9,16 @@ use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
 use crate::db;
+use crate::engine::DownloadParams;
 use crate::error::{AppError, ErrorCode};
 use crate::models::{
-    AnalyzeArgs, AnalyzeResult, BootstrapPayload, DownloadJob, EngineStatus, Entitlement,
-    LibraryItem, ListLibraryArgs, MediaKind, Page, PathArgs, Settings, StartDownloadArgs,
+    AnalyzeArgs, AnalyzeResult, BootstrapPayload, DownloadJob, Entitlement, IdArgs, LibraryItem,
+    ListLibraryArgs, MediaKind, Page, PathArgs, Settings, StartDownloadArgs,
 };
 use crate::settings;
 use crate::state::AppState;
 use crate::storage;
 use crate::url_policy;
-
-/// Until the Python engine lands in Sprint 8, debug builds advertise a working
-/// engine so the Overview is usable; release builds truthfully report it as
-/// unavailable. The UI handles both branches. Documented deviation.
-fn engine_status() -> EngineStatus {
-    if cfg!(debug_assertions) {
-        EngineStatus::Ready
-    } else {
-        EngineStatus::Unavailable
-    }
-}
 
 #[tauri::command]
 pub async fn app_bootstrap(
@@ -56,7 +46,7 @@ pub async fn app_bootstrap(
 
     Ok(BootstrapPayload {
         app_version: app.package_info().version.to_string(),
-        engine: engine_status(),
+        engine: state.engine.status(),
         settings,
         entitlement: Entitlement::default(),
         queue,
@@ -66,22 +56,34 @@ pub async fn app_bootstrap(
     })
 }
 
-/// Sprint 7 ships the analyzer UI; the probe engine arrives in Sprint 8. The
-/// policy check is real, but no metadata is fabricated: desktop analysis reports
-/// the typed engine-unavailable error until the sidecar exists. Browser fixtures
-/// exercise every result state. Documented deviation.
+/// Probes the source through the Python engine. The result union mirrors the
+/// renderer's `AnalyzeResult`, so refusals are data, not thrown errors.
 #[tauri::command]
-pub async fn analyze_url(args: AnalyzeArgs) -> Result<AnalyzeResult, AppError> {
-    url_policy::validate(&args.url)?;
-    Err(AppError::engine_unavailable(
-        "Link analysis is not available in this build yet.",
-    ))
+pub async fn analyze_url(
+    state: State<'_, AppState>,
+    args: AnalyzeArgs,
+) -> Result<AnalyzeResult, AppError> {
+    let url = url_policy::validate(&args.url)?;
+    let engine = state.engine.clone();
+    let target = url.to_string();
+    let request_id = Uuid::new_v4().to_string();
+
+    tauri::async_runtime::spawn_blocking(move || {
+        url_policy::assert_public_resolution(&url)?;
+        engine.probe(&target, &request_id)
+    })
+    .await
+    .map_err(|error| {
+        AppError::internal("The analysis task stopped unexpectedly.").with_detail(error.to_string())
+    })?
 }
 
-/// Creates a `waiting` queue row from the user's explicit choice. No transfer
-/// starts until the engine exists; the row is truthful about that.
+/// Creates a `waiting` row, asks the engine to start, and flips the row to
+/// `active` only after the engine accepts. A rejected request leaves no phantom
+/// queue entry.
 #[tauri::command]
 pub async fn start_download(
+    app: AppHandle,
     state: State<'_, AppState>,
     args: StartDownloadArgs,
 ) -> Result<DownloadJob, AppError> {
@@ -91,6 +93,12 @@ pub async fn start_download(
             "Only video and audio downloads are supported.",
         ));
     }
+
+    let settings = settings::load(&app)?;
+    let output_dir = PathBuf::from(&settings.download_folder);
+    std::fs::create_dir_all(&output_dir)?;
+    let temp_dir = state.cache_dir.join("tmp");
+    std::fs::create_dir_all(&temp_dir)?;
 
     let fallback_extension = match args.media_kind {
         MediaKind::Audio => "m4a",
@@ -118,7 +126,7 @@ pub async fn start_download(
     };
 
     let title = url_policy::title_from_output_name(&output_name);
-    let container = url_policy::extension_of(&output_name).or(args.convert_to);
+    let container = url_policy::extension_of(&output_name).or_else(|| args.convert_to.clone());
     let source_site = url_policy::host_label(&url);
     let job = DownloadJob {
         id: Uuid::new_v4().to_string(),
@@ -130,7 +138,7 @@ pub async fn start_download(
             Some(source_site)
         },
         media_kind: args.media_kind,
-        format_id: args.format_id,
+        format_id: args.format_id.clone(),
         quality_label: None,
         container,
         status: "waiting".into(),
@@ -156,7 +164,90 @@ pub async fn start_download(
         db::insert_download(&connection, &job, &output_name)?;
     }
 
-    Ok(job)
+    let engine = state.engine.clone();
+    let job_id = job.id.clone();
+    let url_for_resolution = url.clone();
+    let url_string = url.to_string();
+    let format_id = args.format_id.clone();
+    let convert_to = args.convert_to.clone();
+    let output_dir_string = output_dir.to_string_lossy().to_string();
+    let temp_dir_string = temp_dir.to_string_lossy().to_string();
+    let output_name_for_engine = output_name.clone();
+    let media_kind = args.media_kind.as_str();
+
+    let accepted = tauri::async_runtime::spawn_blocking(move || {
+        url_policy::assert_public_resolution(&url_for_resolution)?;
+        let params = DownloadParams {
+            job_id: &job_id,
+            url: &url_string,
+            output_dir: output_dir_string,
+            temp_dir: temp_dir_string,
+            output_name: &output_name_for_engine,
+            format_id: format_id.as_deref(),
+            convert_to: convert_to.as_deref(),
+            resume: false,
+            media_kind,
+        };
+        engine.start_download(&params)
+    })
+    .await
+    .map_err(|error| {
+        AppError::internal("The download task stopped unexpectedly.").with_detail(error.to_string())
+    })?;
+
+    if let Err(error) = accepted {
+        let _ = {
+            let connection = state
+                .db
+                .lock()
+                .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+            db::delete_download(&connection, &job.id)
+        };
+        return Err(error);
+    }
+
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    Ok(db::mark_download_active(&connection, &job.id)?.unwrap_or(job))
+}
+
+/// Asks the engine to stop and remove the partial file. The queue row is marked
+/// `canceled` even if the engine already reported the same state.
+#[tauri::command]
+pub async fn cancel_download(
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<DownloadJob, AppError> {
+    let current = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::get_download(&connection, &args.id)?
+            .ok_or_else(|| AppError::not_found("That download no longer exists."))?
+    };
+
+    if matches!(current.status.as_str(), "completed" | "failed" | "canceled") {
+        return Ok(current);
+    }
+
+    let engine = state.engine.clone();
+    let job_id = args.id.clone();
+    tauri::async_runtime::spawn_blocking(move || engine.cancel_download(&job_id, true))
+        .await
+        .map_err(|error| {
+            AppError::internal("The cancellation task stopped unexpectedly.")
+                .with_detail(error.to_string())
+        })??;
+
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    db::set_download_status(&connection, &args.id, "canceled", false)?
+        .ok_or_else(|| AppError::not_found("That download no longer exists."))
 }
 
 #[tauri::command]

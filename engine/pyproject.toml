@@ -1,0 +1,17 @@
+[project]
+name = "vydexio-engine"
+version = "0.1.0"
+description = "Vydexio media engine sidecar"
+requires-python = ">=3.12,<3.13"
+dependencies = ["yt-dlp==2026.12.12"]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "pyinstaller==6.22.3"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

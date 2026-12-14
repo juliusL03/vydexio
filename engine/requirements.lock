@@ -1,0 +1,5 @@
+# Exact direct pins for the engine build. Transitive dependencies are resolved
+# by pip; the versions that ship are recorded in CHANGELOG.md at release time.
+yt-dlp==2026.12.12
+pytest==9.2.0
+pyinstaller==6.22.3

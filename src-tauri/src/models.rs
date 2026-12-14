@@ -89,7 +89,7 @@ pub enum RestrictReason {
 }
 
 #[allow(dead_code)]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaFormat {
     pub id: String,
@@ -112,7 +112,7 @@ pub struct MediaFormat {
 }
 
 #[allow(dead_code)]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioTarget {
     pub id: String,
@@ -130,7 +130,7 @@ pub struct AudioTarget {
 /// Result of `analyze_url`. Internally tagged by `state` to mirror the TypeScript
 /// discriminated union exactly. Constructed by the engine bridge in Sprint 8.
 #[allow(dead_code)]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(
     tag = "state",
     rename_all = "lowercase",
@@ -391,4 +391,10 @@ pub struct ListLibraryArgs {
 #[serde(rename_all = "camelCase")]
 pub struct PathArgs {
     pub path: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IdArgs {
+    pub id: String,
 }

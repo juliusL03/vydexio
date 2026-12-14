@@ -5,7 +5,7 @@
 //! loopback/private/link-local hosts. Blocking local targets keeps the download
 //! engine from being pointed at the user's own machine or LAN.
 
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
 
 use percent_encoding::percent_decode_str;
 use url::{Host, Url};
@@ -14,6 +14,13 @@ use crate::error::AppError;
 
 const MAX_URL_LENGTH: usize = 2048;
 const MAX_STEM_LENGTH: usize = 120;
+const BLOCKED_DOMAINS: &[&str] = &[
+    "localhost",
+    "metadata",
+    "metadata.google.internal",
+    "instance-data",
+];
+const BLOCKED_SUFFIXES: &[&str] = &[".localhost", ".local", ".internal", ".home.arpa"];
 
 /// Parses and validates a user-supplied media URL.
 pub fn validate(raw: &str) -> Result<Url, AppError> {
@@ -60,13 +67,65 @@ pub fn validate(raw: &str) -> Result<Url, AppError> {
 
 fn is_blocked_host(host: &Host<&str>) -> bool {
     match host {
-        Host::Domain(domain) => {
-            let lower = domain.to_ascii_lowercase();
-            lower == "localhost" || lower.ends_with(".localhost")
-        }
+        Host::Domain(domain) => is_blocked_domain(domain),
         Host::Ipv4(address) => is_private_v4(*address),
         Host::Ipv6(address) => is_private_v6(*address),
     }
+}
+
+fn is_blocked_domain(domain: &str) -> bool {
+    let lower = domain.trim_end_matches('.').to_ascii_lowercase();
+    BLOCKED_DOMAINS.contains(&lower.as_str())
+        || BLOCKED_SUFFIXES
+            .iter()
+            .any(|suffix| lower.ends_with(suffix))
+}
+
+/// Resolves the host before any network work and rejects private answers.
+///
+/// DNS rebinding is a real SSRF bypass: a public name can resolve to
+/// `127.0.0.1` or a LAN address. A resolver failure is *not* a block — yt-dlp
+/// will report an honest network error instead of a misleading policy refusal.
+pub fn assert_public_resolution(url: &Url) -> Result<(), AppError> {
+    if let Some(Host::Ipv4(address)) = url.host() {
+        return if is_private_v4(address) {
+            Err(blocked())
+        } else {
+            Ok(())
+        };
+    }
+    if let Some(Host::Ipv6(address)) = url.host() {
+        return if is_private_v6(address) {
+            Err(blocked())
+        } else {
+            Ok(())
+        };
+    }
+
+    let Some(host) = url.host_str() else {
+        return Ok(());
+    };
+    let port = url.port_or_known_default().unwrap_or(443);
+    let Ok(addresses) = (host, port).to_socket_addrs() else {
+        return Ok(());
+    };
+    for address in addresses {
+        if is_private_ip(address.ip()) {
+            return Err(blocked());
+        }
+    }
+    Ok(())
+}
+
+fn is_private_ip(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(address) => is_private_v4(address),
+        IpAddr::V6(address) => is_private_v6(address),
+    }
+}
+
+fn blocked() -> AppError {
+    AppError::blocked_host("Links to local or private network addresses are not supported.")
 }
 
 fn is_private_v4(address: Ipv4Addr) -> bool {
@@ -218,6 +277,9 @@ mod tests {
         for raw in [
             "http://localhost/file.mp4",
             "http://app.localhost/file.mp4",
+            "http://printer.local/file.mp4",
+            "http://service.internal/file.mp4",
+            "http://metadata.google.internal/latest",
             "http://127.0.0.1/file.mp4",
             "http://10.0.0.8/file.mp4",
             "http://192.168.1.20/file.mp4",
@@ -230,6 +292,18 @@ mod tests {
             let error = validate(raw).expect_err(raw);
             assert_eq!(error.code, ErrorCode::BlockedHost, "{raw}");
         }
+    }
+
+    #[test]
+    fn classifies_resolved_addresses() {
+        assert!(is_private_ip("127.0.0.1".parse().expect("ip")));
+        assert!(is_private_ip("10.0.0.1".parse().expect("ip")));
+        assert!(is_private_ip("192.168.1.3".parse().expect("ip")));
+        assert!(is_private_ip("::1".parse().expect("ip")));
+        assert!(!is_private_ip("93.184.216.34".parse().expect("ip")));
+        assert!(!is_private_ip(
+            "2606:2800:220:1:248:1893:25c8:1946".parse().expect("ip")
+        ));
     }
 
     #[test]

@@ -112,6 +112,11 @@ impl AppError {
         self
     }
 
+    pub fn retryable(mut self, retryable: bool) -> Self {
+        self.retryable = retryable;
+        self
+    }
+
     pub fn not_found(message: impl Into<String>) -> Self {
         Self::new(ErrorCode::NotFound, message)
     }
@@ -134,10 +139,6 @@ impl AppError {
 
     pub fn blocked_host(message: impl Into<String>) -> Self {
         Self::new(ErrorCode::BlockedHost, message)
-    }
-
-    pub fn engine_unavailable(message: impl Into<String>) -> Self {
-        Self::new(ErrorCode::EngineUnavailable, message)
     }
 }
 

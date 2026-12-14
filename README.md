@@ -32,6 +32,7 @@ It prints a table and exits non-zero if something is missing. It never installs 
 ```sh
 ./scripts/dev.sh      # run the app for manual testing (desktop window)
 ./scripts/dev.sh --web    # same UI in the browser, faster to iterate
+./scripts/build-engine.sh # build + stage the Python sidecar (before a release bundle)
 pnpm install          # install JS dependencies
 pnpm tauri dev        # run the desktop app with HMR (no preflight checks)
 pnpm test             # vitest (jsdom + Testing Library)
@@ -41,11 +42,13 @@ pnpm build            # typecheck + production frontend build
 pnpm tauri build      # bundle the app for the current OS
 ```
 
-Rust checks live in `src-tauri/`:
+Rust and Python checks live beside their sources:
 
 ```sh
-cargo fmt   --manifest-path src-tauri/Cargo.toml -- --check
+cargo fmt    --manifest-path src-tauri/Cargo.toml -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test   --manifest-path src-tauri/Cargo.toml
+engine/.venv/bin/python -m pytest engine/tests
 ```
 
 ## Layout
@@ -53,7 +56,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 src/            React app (routes/, components/, lib/, stores/, styles/, test/)
 src-tauri/      Rust shell, capabilities, icons
-engine/         Python sidecar (created at Sprint 8)
+engine/         Python sidecar (`vydexio_engine` package, tests, PyInstaller build)
 docs/           product, architecture, design, page specs, roadmap
 scripts/        developer tooling
 ```
@@ -64,9 +67,10 @@ Full tree and naming rules: [`docs/architecture/PROJECT_STRUCTURE.md`](docs/arch
 
 Unsigned, private builds ([ADR-011](docs/DECISIONS.md)):
 
-- **macOS:** `cargo tauri build --bundles dmg` — runs locally; Command Line Tools are enough, no Xcode.
+- **macOS:** `./scripts/build-engine.sh && cargo tauri build --bundles dmg` — runs locally; Command Line Tools are
+  enough, no Xcode. The engine is staged as a one-folder resource (ADR-014).
 - **Windows:** built on GitHub Actions `windows-latest` ([ADR-012](docs/DECISIONS.md)) — Tauri cannot
-  cross-compile from macOS.
+  cross-compile from macOS. CI builds the sidecar before the NSIS installer.
 
 ## Ground rules
 

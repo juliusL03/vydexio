@@ -106,9 +106,194 @@ pub fn insert_download(
     Ok(())
 }
 
+/// Columns `row_to_download` expects. Keep every read query in sync with this.
+const DOWNLOAD_COLUMNS: &str = "id, source_url, source_site, title, media_kind, format_id,
+    quality_label, container, status, progress, speed_bps, eta_sec, total_bytes, file_path,
+    error_code, error_message, attempt, is_resumable, created_at, completed_at";
+
+pub fn get_download(connection: &Connection, id: &str) -> Result<Option<DownloadJob>, AppError> {
+    let mut statement = connection.prepare(&format!(
+        "SELECT {DOWNLOAD_COLUMNS} FROM downloads WHERE id = ?1"
+    ))?;
+    let mut rows = statement.query([id])?;
+    match rows.next()? {
+        Some(row) => Ok(Some(row_to_download(row)?)),
+        None => Ok(None),
+    }
+}
+
+fn bounded(value: u64) -> i64 {
+    value.min(i64::MAX as u64) as i64
+}
+
+fn optional_bounded(value: Option<u64>) -> Option<i64> {
+    value.map(bounded)
+}
+
+/// Moves an accepted job from `waiting` to `active`.
+pub fn mark_download_active(
+    connection: &Connection,
+    id: &str,
+) -> Result<Option<DownloadJob>, AppError> {
+    let now = now_ms();
+    connection.execute(
+        "UPDATE downloads
+            SET status = 'active',
+                started_at = COALESCE(started_at, ?2),
+                updated_at = ?2
+          WHERE id = ?1 AND status = 'waiting'",
+        rusqlite::params![id, now],
+    )?;
+    get_download(connection, id)
+}
+
+pub fn update_download_progress(
+    connection: &Connection,
+    id: &str,
+    progress: f64,
+    speed_bps: Option<u64>,
+    eta_sec: Option<u64>,
+    total_bytes: Option<u64>,
+) -> Result<(), AppError> {
+    connection.execute(
+        "UPDATE downloads
+            SET progress = ?2,
+                speed_bps = ?3,
+                eta_sec = ?4,
+                total_bytes = COALESCE(?5, total_bytes),
+                updated_at = ?6
+          WHERE id = ?1
+            AND status NOT IN ('completed', 'failed', 'canceled')",
+        rusqlite::params![
+            id,
+            progress.clamp(0.0, 1.0),
+            optional_bounded(speed_bps),
+            optional_bounded(eta_sec),
+            optional_bounded(total_bytes),
+            now_ms(),
+        ],
+    )?;
+    Ok(())
+}
+
+/// Persists a finished file and clears transient transfer fields.
+pub fn complete_download(
+    connection: &Connection,
+    id: &str,
+    path: &str,
+    size_bytes: u64,
+    container: Option<&str>,
+) -> Result<Option<DownloadJob>, AppError> {
+    let now = now_ms();
+    connection.execute(
+        "UPDATE downloads
+            SET status = 'completed',
+                progress = 1.0,
+                file_path = ?2,
+                file_size_bytes = ?3,
+                container = COALESCE(?4, container),
+                speed_bps = NULL,
+                eta_sec = NULL,
+                error_code = NULL,
+                error_message = NULL,
+                updated_at = ?5,
+                completed_at = ?5
+          WHERE id = ?1",
+        rusqlite::params![id, path, bounded(size_bytes), container, now],
+    )?;
+    get_download(connection, id)
+}
+
+pub fn fail_download(
+    connection: &Connection,
+    id: &str,
+    code: ErrorCode,
+    message: &str,
+    retryable: bool,
+) -> Result<Option<DownloadJob>, AppError> {
+    connection.execute(
+        "UPDATE downloads
+            SET status = 'failed',
+                speed_bps = NULL,
+                eta_sec = NULL,
+                error_code = ?2,
+                error_message = ?3,
+                is_resumable = ?4,
+                updated_at = ?5
+          WHERE id = ?1
+            AND status NOT IN ('completed', 'canceled')",
+        rusqlite::params![
+            id,
+            wire_code(code),
+            message,
+            if retryable { 1 } else { 0 },
+            now_ms(),
+        ],
+    )?;
+    get_download(connection, id)
+}
+
+pub fn set_download_status(
+    connection: &Connection,
+    id: &str,
+    status: &str,
+    resumable: bool,
+) -> Result<Option<DownloadJob>, AppError> {
+    connection.execute(
+        "UPDATE downloads
+            SET status = ?2,
+                is_resumable = ?3,
+                speed_bps = NULL,
+                eta_sec = NULL,
+                updated_at = ?4
+          WHERE id = ?1",
+        rusqlite::params![id, status, if resumable { 1 } else { 0 }, now_ms()],
+    )?;
+    get_download(connection, id)
+}
+
+pub fn delete_download(connection: &Connection, id: &str) -> Result<(), AppError> {
+    connection.execute("DELETE FROM downloads WHERE id = ?1", [id])?;
+    Ok(())
+}
+
+/// Wire string for an `ErrorCode`, mirroring the serde rename table.
+pub fn wire_code(code: ErrorCode) -> &'static str {
+    match code {
+        ErrorCode::InvalidUrl => "E_INVALID_URL",
+        ErrorCode::UnsupportedScheme => "E_UNSUPPORTED_SCHEME",
+        ErrorCode::BlockedHost => "E_BLOCKED_HOST",
+        ErrorCode::Drm => "E_DRM",
+        ErrorCode::AuthRequired => "E_AUTH_REQUIRED",
+        ErrorCode::GeoBlocked => "E_GEO_BLOCKED",
+        ErrorCode::Paywall => "E_PAYWALL",
+        ErrorCode::NotFound => "E_NOT_FOUND",
+        ErrorCode::NoFormats => "E_NO_FORMATS",
+        ErrorCode::Network => "E_NETWORK",
+        ErrorCode::Timeout => "E_TIMEOUT",
+        ErrorCode::RateLimited => "E_RATE_LIMITED",
+        ErrorCode::Permission => "E_PERMISSION",
+        ErrorCode::PathInvalid => "E_PATH_INVALID",
+        ErrorCode::DiskFull => "E_DISK_FULL",
+        ErrorCode::Io => "E_IO",
+        ErrorCode::Ffmpeg => "E_FFMPEG",
+        ErrorCode::Canceled => "E_CANCELED",
+        ErrorCode::EngineUnavailable => "E_ENGINE_UNAVAILABLE",
+        ErrorCode::EngineCrash => "E_ENGINE_CRASH",
+        ErrorCode::Internal => "E_INTERNAL",
+    }
+}
+
 fn row_to_download(row: &Row<'_>) -> rusqlite::Result<DownloadJob> {
     let media_kind: String = row.get("media_kind")?;
     let error_code: Option<String> = row.get("error_code")?;
+    let progress: f64 = row.get("progress")?;
+    let total_bytes = row
+        .get::<_, Option<i64>>("total_bytes")?
+        .map(|value| value.max(0) as u64);
+    let downloaded_bytes = total_bytes
+        .filter(|_| progress > 0.0)
+        .map(|total| (progress.clamp(0.0, 1.0) * total as f64).round() as u64);
     Ok(DownloadJob {
         id: row.get("id")?,
         title: row.get("title")?,
@@ -119,17 +304,15 @@ fn row_to_download(row: &Row<'_>) -> rusqlite::Result<DownloadJob> {
         quality_label: row.get("quality_label")?,
         container: row.get("container")?,
         status: row.get("status")?,
-        progress: row.get("progress")?,
+        progress,
         speed_bps: row
             .get::<_, Option<i64>>("speed_bps")?
             .map(|value| value.max(0) as u64),
         eta_sec: row
             .get::<_, Option<i64>>("eta_sec")?
             .map(|value| value.max(0) as u64),
-        downloaded_bytes: None,
-        total_bytes: row
-            .get::<_, Option<i64>>("total_bytes")?
-            .map(|value| value.max(0) as u64),
+        downloaded_bytes,
+        total_bytes,
         file_path: row.get("file_path")?,
         error_code: error_code.as_deref().and_then(ErrorCode::from_wire),
         error_message: row.get("error_message")?,
@@ -142,13 +325,8 @@ fn row_to_download(row: &Row<'_>) -> rusqlite::Result<DownloadJob> {
 
 /// Newest-first queue snapshot used by bootstrapping and `list_queue`.
 pub fn list_queue(connection: &Connection) -> Result<Vec<DownloadJob>, AppError> {
-    let mut statement = connection.prepare(
-        "SELECT id, source_url, source_site, title, media_kind, format_id, quality_label,
-                container, status, progress, speed_bps, eta_sec, total_bytes, file_path,
-                error_code, error_message, attempt, is_resumable, created_at, completed_at
-         FROM downloads
-         ORDER BY created_at DESC, id DESC",
-    )?;
+    let sql = format!("SELECT {DOWNLOAD_COLUMNS} FROM downloads ORDER BY created_at DESC, id DESC");
+    let mut statement = connection.prepare(&sql)?;
     let rows = statement.query_map([], row_to_download)?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
@@ -583,5 +761,81 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["Alpha", "Bravo"]
         );
+    }
+
+    #[test]
+    fn engine_progress_and_completion_persist_in_order() {
+        let connection = migrated();
+        let job = sample_job("d1");
+        insert_download(&connection, &job, "Alpine escape.mp4").expect("insert");
+
+        let active = mark_download_active(&connection, "d1")
+            .expect("mark active")
+            .expect("row");
+        assert_eq!(active.status, "active");
+
+        update_download_progress(
+            &connection,
+            "d1",
+            0.5,
+            Some(7_340_032),
+            Some(52),
+            Some(248_000_000),
+        )
+        .expect("progress");
+
+        let queued = list_queue(&connection).expect("queue");
+        assert_eq!(queued[0].status, "active");
+        assert_eq!(queued[0].progress, 0.5);
+        assert_eq!(queued[0].downloaded_bytes, Some(124_000_000));
+        assert_eq!(queued[0].total_bytes, Some(248_000_000));
+
+        let completed = complete_download(
+            &connection,
+            "d1",
+            "/Users/test/Downloads/VYDEXIO/Alpine escape.mp4",
+            248_000_123,
+            Some("mp4"),
+        )
+        .expect("complete")
+        .expect("row");
+        assert_eq!(completed.status, "completed");
+        assert_eq!(completed.progress, 1.0);
+        assert_eq!(
+            completed.file_path.as_deref(),
+            Some("/Users/test/Downloads/VYDEXIO/Alpine escape.mp4")
+        );
+        assert!(completed.completed_at.is_some());
+    }
+
+    #[test]
+    fn terminal_rows_ignore_late_progress() {
+        let connection = migrated();
+        insert_download(&connection, &sample_job("d1"), "Alpine escape.mp4").expect("insert");
+        fail_download(
+            &connection,
+            "d1",
+            ErrorCode::Network,
+            "Connection reset",
+            true,
+        )
+        .expect("fail");
+
+        update_download_progress(&connection, "d1", 0.9, None, None, None).expect("late progress");
+
+        let queue = list_queue(&connection).expect("queue");
+        assert_eq!(queue[0].status, "failed");
+        assert_eq!(queue[0].progress, 0.0);
+        assert_eq!(queue[0].error_code, Some(ErrorCode::Network));
+        assert!(queue[0].is_resumable);
+    }
+
+    #[test]
+    fn deleting_a_rejected_job_leaves_no_queue_row() {
+        let connection = migrated();
+        insert_download(&connection, &sample_job("d1"), "Alpine escape.mp4").expect("insert");
+        delete_download(&connection, "d1").expect("delete");
+        assert!(list_queue(&connection).expect("queue").is_empty());
+        assert!(get_download(&connection, "d1").expect("lookup").is_none());
     }
 }

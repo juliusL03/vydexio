@@ -3,6 +3,68 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 8 closed (2026-12-14)
+
+### Added
+- Python engine package `engine/vydexio_engine/` (Python 3.12, no app imports):
+  `__main__.py` NDJSON loop + method dispatch + prompt `shutdown` exit; `handshake.py` env token and protocol
+  version; `protocol.py` allowlisted methods, strict param schemas, JSON-RPC error framing; `errors.py` typed
+  engine errors; `policy.py` refusal classification (DRM/auth/geo/paywall, bot walls, network, disk) into stable
+  `ErrorCode`s; `probe.py` yt-dlp `--dump-single-json` normalization into the UI `AnalyzeResult` union (formats
+  best-first, audio targets, duration/thumbnail/site); `downloader.py` per-job child process, explicit argv,
+  hidden `.vydexio-<jobId>` staging, progress notifications (capped), fsync + `os.replace`, process-group cancel,
+  staging cleanup; `convert.py` FFmpeg audio targets (`m4a-256`, `mp3-320`, `opus-160`, `flac`); `paths.py`
+  sanitization, containment, unique targets, work-dir/removal; `ytdlp.py` self re-exec `--yt-dlp` child;
+  `__init__.py` versions.- `engine/tests/` — **47 tests** covering protocol/schemas, handshake, path safety, refusal text, probe
+  normalization, downloader lifecycle (progress, completion, failure, cancel keep/delete), conversion argv and the
+  main loop. CI runs them on macOS and Windows.
+- Packaging: `engine/build/entrypoint.py`, `engine/build/pyinstaller.spec` (one-folder), `engine/build/build.py`
+  (build + token-handshake smoke test), `scripts/build-engine.sh` (macOS staging + smoke). Output stages at
+  `src-tauri/engine-dist/vydexio-engine` (~30.6 MiB).
+- `engine/pyproject.toml` and `engine/requirements.lock`: `yt-dlp==2026.12.12`, `pytest==9.2.0`,
+  `pyinstaller==6.22.3`.
+- Rust engine supervisor `src-tauri/src/engine/`:
+  - `launch.rs` resolution order (env override → resource layouts → staged build → dev venv/system Python),
+  - `process.rs` spawn with env handshake, 5 s ready deadline, stdout reader thread, id-routed responses, dispatch
+    of `job.*` notifications, 120 s probe / 30 s control timeouts, unhealthy-engine restart, process-group kill,
+    startup sweep of `.vydexio-<jobId>` dirs and legacy `.jobId.part` / `.jobId.converted.ext` files,
+  - `client.rs` typed `probe`/`download`/`cancel`/`shutdown`, `notifications.rs` event mapping, `protocol.rs`
+    wire types and `wire_code`.
+- Rust command wiring: `analyze_url` now calls the engine and returns the real union; `start_download` inserts the
+  `waiting` row, dispatches `download`, and deletes the row on immediate rejection; new `cancel_download`.
+  `AppState.engine`, warm-up at setup, `engine:status` events and shutdown on exit in `lib.rs`.
+- Database: `get_download`, `mark_download_active`, `update_download_progress`, `complete_download`,
+  `fail_download`, `set_download_status`, `delete_download`, `wire_code`; derived `downloaded_bytes`; +3 tests.
+- Steady-state SSRF guard in `url_policy.rs`: DNS resolution rejects private/loopback/link-local answers; resolver
+  failure is allowed so yt-dlp surfaces the honest network error.
+- CI: new `engine` job (pytest matrix, macOS + Windows) and a `windows` job that builds the one-folder sidecar,
+  runs `pnpm tauri build --bundles nsis`, and uploads the `.exe` (ADR-012). The `rust` job now runs `cargo test`.
+
+### Changed
+- `src-tauri/tauri.conf.json`: `bundle.resources` maps `"engine-dist": "engine"`; the committed
+  `src-tauri/engine-dist/.gitkeep` keeps the resource path valid before the engine is built, so `cargo
+  fmt/clippy/test` need no 30 MiB artifact. Release builds run `./scripts/build-engine.sh` first (ADR-014).
+- `.gitignore` keeps `engine-dist/` contents ignored except `.gitkeep`; ESLint ignores `engine/**` (the Python venv
+  ships a JS file).
+- `engine/vydexio_engine/__main__.py`: breaks the stdin loop after `shutdown` so the packaged engine exits promptly.
+- `docs/architecture/INTEGRATION_CONTRACTS.md`: probe union, method allowlist/schemas, `download` staging and
+  cancellation rules, error `data` shape, timeout/reader rules, orphan sweep. `SECURITY.md`: staging-directory and
+  atomic-write rules. `DECISIONS.md`: ADR-014. `SPRINT_PLAN.md`/`PROJECT_STATUS.md`: Sprint 8 closed.
+
+### Notes
+- Verified: `pytest engine/tests` **47/47**; `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`;
+  `cargo test` **41/41**; `pnpm format:check`; `pnpm typecheck`; `pnpm lint` (**zero warnings**); `pnpm test`
+  **159/159**; `pnpm build` green.
+- Packaged end-to-end smoke: `ready` token echoed → `probe` → `download` → **969 201-byte** MP4 → `cancel` →
+  `shutdown` exit 0, with no staging or `.part` leftovers.
+- Deviation: staging moved from `<jobId>.part` to `.vydexio-<jobId>/` because yt-dlp's HTTP downloader strips a
+  trailing `.part` from the output template (`undo_temp_name`) even with `--no-part`. `mediaKind` is advisory on
+  the download wire schema (documented in the contract).
+- Residual risk: a failed conversion removes the staged source (keep-on-failure scheduled with Sprint 10
+  conversion work); video-only formats are not merged with audio yet (UI warns “No audio”); macOS `.dmg` resource
+  layout is first exercised in Sprint 17, although `cargo` and Windows CI validate the mapping now.
+- Pending manual work unchanged: pixel review, 1280×1024 resize, keyboard-only pass, no E2E harness until Sprint 15.
+
 ## [Unreleased] — Sprint 7 closed (2026-12-13)
 
 ### Added

@@ -204,7 +204,7 @@ The UI subscribes once at the shell level; page components read from TanStack Qu
 The engine's first frame must be:
 
 ```json
-{"jsonrpc":"2.0","method":"ready","params":{"token":"<echo>","engineVersion":"1.4.0","protocol":1}}
+{"jsonrpc":"2.0","method":"ready","params":{"token":"<echo>","engineVersion":"0.1.0","protocol":1}}
 ```
 
 Rust rejects (and kills) the engine on token mismatch, protocol mismatch, or no `ready` within 5 s.
@@ -213,12 +213,38 @@ Rust rejects (and kills) the engine on token mismatch, protocol mismatch, or no 
 
 | Method | Params | Result |
 |---|---|---|
-| `probe` | `{ url, requestId }` | `{ title, sourceSite, durationSec, thumbnailUrl, mediaKind, formats[], audioTargets[], canonicalUrl }` |
-| `download` | `{ jobId, url, formatId, outputDir, tempDir, outputName, convertTo?, resume }` | `{ accepted: true }` (completion arrives as a notification) |
+| `probe` | `{ url, requestId }` | `AnalyzeResult` union (see §2), plus `canonicalUrl` |
+| `download` | `{ jobId, url, outputDir, tempDir, outputName, formatId?, convertTo?, resume?, mediaKind? }` | `{ accepted: true }` (completion arrives as a notification) |
 | `cancel` | `{ jobId, deletePartial: boolean }` | `{ canceled: true }` |
 | `convert` | `{ jobId, inputPath, target, outputDir }` | `{ accepted: true }` |
 | `thumbnail` | `{ jobId, inputPath, outputPath, atSec? }` | `{ path }` |
 | `shutdown` | `{}` | `{ ok: true }` |
+
+`probe` returns the same discriminated union the UI consumes (`state: "ok" | "restricted" | "unavailable" |
+"unsupported"`), so refusals are data rather than thrown errors. `restricted` carries
+`reason: "drm" | "auth" | "geo" | "paywall"`.
+
+`download` accepts `outputDir` and `tempDir` as absolute, existing directories. The engine stages into a hidden
+`.vydexio-<jobId>` directory inside `outputDir` (yt-dlp writes `media.%(ext)s` there), fsyncs the payload, and only
+then renames it to the collision-free `outputName`. A cancel or failure removes the staging directory unless
+`deletePartial` is false. `formatId` is passed to yt-dlp as `-f` when present; `convertTo` selects the audio target
+(`m4a-256`, `mp3-320`, `opus-160`, `flac`) and triggers the FFmpeg conversion step. `mediaKind` is advisory (progress
+copy only).
+
+Unknown methods are rejected with `-32601`; unknown params are rejected with `-32602`, not ignored.
+
+### Errors
+
+JSON-RPC errors carry a stable, user-safe payload in `error.data`; Rust maps `data.code` to `ErrorCode` and never
+parses yt-dlp output:
+
+```json
+{"jsonrpc":"2.0","id":"…","error":{"code":-32603,"message":"raw",
+  "data":{"code":"E_DRM","message":"This source restricts downloads with DRM.","retryable":false,"detail":"…"}}}
+```
+
+`detail` is debug-only and redacted before it reaches the UI. Unknown `data.code` values fall back to
+`E_INTERNAL`; a missing `data` object also maps to `E_INTERNAL` with `retryable: true`.
 
 ### Notifications (engine → Rust)
 
@@ -234,9 +260,15 @@ Rust rejects (and kills) the engine on token mismatch, protocol mismatch, or no 
 
 - Unknown methods are rejected with `-32601`; unknown params are rejected, not ignored.
 - Every request carries a UUID `id`; responses match by `id`; a missing response after 120 s (probe) / 30 s
-  (control) marks the engine unhealthy and triggers a restart.
+  (control) marks the engine unhealthy and triggers a restart. The handshake has its own 5 s deadline.
+- One reader thread owns stdout: a slow probe never starves progress notifications from an active download.
+  Requests are dispatched concurrently; notifications are written from worker threads under a write lock.
+- A completed path is re-validated against the configured download folder before Rust trusts it; an out-of-root
+  completion fails the job with `E_PATH_INVALID`.
 - The engine never decides policy. It may *report* refusal reasons; Rust maps them to codes and UI copy.
 - The engine must never write outside `outputDir`/`tempDir`, and must sanitize names even though Rust already did.
+- On startup Rust removes only engine-owned leftovers: `.vydexio-<jobId>` staging directories and legacy
+  `.jobId.part` / `.jobId.converted.ext` files. User files are never deleted by that scan.
 
 ## 5. Rust ↔ SQLite
 

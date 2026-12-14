@@ -1,11 +1,12 @@
 //! Vydexio shell.
 //!
-//! Sprint 7 adds the New Download commands (`analyze_url`, `start_download`,
-//! `list_queue`, `choose_download_folder`) on top of the Sprint 6 shell, all
-//! described in `docs/architecture/INTEGRATION_CONTRACTS.md`.
+//! Sprint 8 adds the Python engine supervisor: probing, downloads, progress,
+//! cancellation and engine lifecycle. UI contracts live in
+//! `docs/architecture/INTEGRATION_CONTRACTS.md`.
 
 mod commands;
 mod db;
+mod engine;
 mod error;
 mod models;
 mod settings;
@@ -13,9 +14,10 @@ mod state;
 mod storage;
 mod url_policy;
 
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 use state::AppState;
 
@@ -36,25 +38,85 @@ pub fn run() {
             db::migrate(&mut connection)?;
 
             // Best effort: the app must still open if the folder is read-only.
-            let _ = settings::ensure_download_folder(&handle);
+            let download_folder = settings::ensure_download_folder(&handle).ok();
+            let temp_folder = cache_dir.join("tmp");
+            let _ = std::fs::create_dir_all(&temp_folder);
+
+            // A crash or force-quit cannot run engine teardown; remove only the
+            // partial names the engine itself creates.
+            let mut cleanup_roots: Vec<&Path> = vec![temp_folder.as_path()];
+            if let Some(folder) = download_folder.as_deref() {
+                cleanup_roots.push(folder);
+            }
+            let _ = engine::cleanup_partials(&cleanup_roots);
+
+            let project_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from("."));
+            let launch = engine::LaunchConfig::new(
+                handle.path().resource_dir()?,
+                project_root,
+                cfg!(debug_assertions),
+            );
+
+            let on_notification: engine::NotificationHandler = {
+                let handle = handle.clone();
+                Arc::new(move |method, params| {
+                    engine::handle_notification(&handle, method, params);
+                })
+            };
+            let on_status: engine::StatusHandler = {
+                let handle = handle.clone();
+                Arc::new(move |version: Option<String>| {
+                    let payload = match version {
+                        Some(version) => serde_json::json!({
+                            "state": "ready",
+                            "version": version,
+                        }),
+                        None => serde_json::json!({ "state": "unavailable" }),
+                    };
+                    let _ = handle.emit("engine:status", payload);
+                })
+            };
+
+            let engine = engine::EngineManager::new(
+                launch,
+                cache_dir.join("engine.log"),
+                on_notification,
+                on_status,
+            );
 
             app.manage(AppState {
                 db: Mutex::new(connection),
                 data_dir,
                 cache_dir,
+                engine: engine.clone(),
             });
+
+            // Start now so `app_bootstrap` reports the real status. A missing
+            // engine is logged and retried on the next command; it is not fatal.
+            engine.warm_up();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_bootstrap,
             commands::analyze_url,
             commands::start_download,
+            commands::cancel_download,
             commands::list_queue,
             commands::choose_download_folder,
             commands::list_library,
             commands::open_file,
             commands::reveal_in_folder,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Vydexio");
+        .build(tauri::generate_context!())
+        .expect("error while building Vydexio")
+        .run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit)
+                && let Some(state) = app_handle.try_state::<AppState>()
+            {
+                state.engine.shutdown();
+            }
+        });
 }

@@ -2,8 +2,8 @@
 
 > Update at the end of every milestone. Keep it short and current.
 
-**Last updated:** 2026-12-13
-**Phase:** **Sprint 7 complete** (New Download UI, M4) · Sprint 8 next
+**Last updated:** 2026-12-14
+**Phase:** **Sprint 8 complete** (Python engine v1, M5) · Sprint 9 next
 
 ## Figma access
 
@@ -19,7 +19,7 @@
 
 - [x] `AGENTS.md`, `docs/README.md`
 - [x] `product/PRODUCT_OVERVIEW.md`
-- [x] `IMPLEMENTATION_RULES.md`, `DECISIONS.md` (ADR-001…012), `CHANGELOG.md`
+- [x] `IMPLEMENTATION_RULES.md`, `DECISIONS.md` (ADR-001…014), `CHANGELOG.md`
 - [x] `templates/PAGE_IMPLEMENTATION_PROMPT.md`
 - [x] `architecture/` — TECH_STACK, SYSTEM_ARCHITECTURE, PROJECT_STRUCTURE, DATA_FLOW, SECURITY, DATABASE_DESIGN, INTEGRATION_CONTRACTS
 - [x] `design/` — FIGMA_AUDIT, SCREEN_INVENTORY, DESIGN_SYSTEM, DESIGN_TOKENS, COMPONENT_CATALOG
@@ -31,7 +31,8 @@
 
 ADR-001 Tauri 2 · ADR-002 Python sidecar over stdio JSON-RPC · ADR-003 Rust owns SQLite ·
 ADR-004 store vs DB split · ADR-005 capability allowlist · ADR-006 authorized sources only ·
-ADR-007 Tailwind v4 tokens from Figma · ADR-008 TanStack Query + Zustand · ADR-010 no payments in MVP.
+ADR-007 Tailwind v4 tokens from Figma · ADR-008 TanStack Query + Zustand · ADR-010 no payments in MVP ·
+ADR-013 native decorations · ADR-014 one-folder engine resource.
 
 **ADR-009 (FFmpeg licensing)** is **Approved** — GPL build for private, non-distributed builds; supersede it before any
 public distribution. **ADR-011** (unsigned artifacts) and **ADR-012** (Windows built in CI) are also approved.
@@ -78,6 +79,19 @@ cancellation, recommendation and submit blocking. Rust adds the authoritative UR
 scheme/credentials/blocked hosts, filename sanitizer), `analyze_url`, `start_download` (creates one `waiting` row),
 `list_queue` and `choose_download_folder`; `db` gained `insert_download`/`list_queue`. Until Sprint 8, desktop
 analysis returns typed `E_ENGINE_UNAVAILABLE` and every state is driven by `?analyze=…` fixtures.
+
+**Milestone 5 — Sprint 8 complete (2026-12-14).** A real file now lands on disk. `engine/vydexio_engine/` is a
+self-contained Python 3.12 package: NDJSON JSON-RPC loop with an env-token handshake and stderr-only logging;
+`probe` through yt-dlp (normalized, best-first formats; audio targets; refusal classification into
+`restricted`/`unavailable`/`unsupported`); `download` through an explicit yt-dlp argv into a hidden
+`.vydexio-<jobId>` staging directory with line-based progress notifications, fsync, and an atomic rename; `cancel`
+killing the process group before removing staging. Rust gained the `engine/` supervisor (`launch.rs` resolution
+order, `process.rs` spawn + 5 s handshake + reader thread + restart + orphan sweep, `client.rs` typed calls,
+`notifications.rs` progress/completion routing). `analyze_url` and `start_download` now reach the real engine, and
+`cancel_download` is registered (UI wiring lands in Sprint 9). The SSRF guard resolves DNS and rejects private
+answers; filenames and paths are sanitized on both sides. PyInstaller one-folder builds (`engine/build/`) are staged
+by `scripts/build-engine.sh` into `src-tauri/engine-dist/` and bundled as the `engine` resource (ADR-014). CI now runs
+the Python suite on macOS **and** Windows and builds the Windows sidecar before the NSIS installer (ADR-012).
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
@@ -207,6 +221,29 @@ analysis returns typed `E_ENGINE_UNAVAILABLE` and every state is driven by `?ana
 | New dependencies | Rust `url` 2, `uuid` 1 (`v4`), `percent-encoding` 2. **No new JS runtime packages** |
 | Visual caveat | Raster screenshots remain unreadable by the audit model; geometry/copy come from `get_design_context`. Human image review still pending |
 
+## Sprint 8 evidence (verified)
+
+| Check | Result |
+|---|---|
+| `pytest engine/tests` | pass — **47/47** (protocol/schema, handshake, paths, policy, probe normalization, downloader lifecycle, main loop); CI matrix runs it on macOS and Windows |
+| `cargo fmt -- --check` | pass |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| `cargo test` | pass — **41/41** (engine framing/timeouts/partial sweep, 7 URL policy, DB lifecycle, previous suites) |
+| `pnpm format:check` | pass (Prettier 3) |
+| `pnpm typecheck` | pass (`tsc --noEmit`, TS 6 strict) |
+| `pnpm lint` | pass (ESLint 10, **zero warnings**; `engine/**` ignored so the venv cannot break lint) |
+| `pnpm test` | pass — **159/159 across 26 files** (unchanged; Sprint 8 is backend) |
+| `pnpm build` | pass — Vite 8 production build |
+| Engine packaging | `./scripts/build-engine.sh` stages **30.6 MiB** one-folder build under `src-tauri/engine-dist/vydexio-engine` and passes a token-handshake smoke test |
+| Packaged smoke test | probe → download → **969 201-byte** `Big Buck Bunny.mp4` → cancel → `shutdown` exit 0; no `.vydexio-*` or `.part` leftovers |
+| Engine contract | `probe` returns the UI `AnalyzeResult` union; errors carry `{code,message,retryable,detail?}`; download/cancel/convert/thumbnail/shutdown allowlist |
+| Downloads | explicit argv; per-job hidden staging; progress ≤4/s; fsync + `os.replace`; collision-free `unique_target`; process-group kill on cancel |
+| Guards | Rust DNS-resolving SSRF guard + filename sanitizer; engine re-sanitizes and enforces containment under `outputDir`/`tempDir` |
+| Orphan sweep | startup removes only `.vydexio-<jobId>` directories and legacy `.jobId.part` / `.jobId.converted.ext` files |
+| Database | `waiting → active → completed/failed/canceled` helpers, `wire_code` for redacted errors, derived `downloaded_bytes` |
+| New dependencies | Python `yt-dlp==2026.12.12`, `pytest==9.2.0`, `pyinstaller==6.22.3` (in `engine/requirements.lock`); Rust adds `serde_json` (already present) and no new JS runtime packages |
+| Signing | None. Artifacts remain unsigned per ADR-011 |
+
 ## Environment — verified 2026-12-09
 
 | Tool | Version | Source |
@@ -230,14 +267,16 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 | # | Remaining gap | Impact | Owner |
 |---|---|---|---|
 | 1 | Pixel-level Figma verification not done | Milestone 2/3 sign-off needs a human/image-capable pass | Design review |
-| 2 | Disk free ~20 GiB; Rust `target/` is large | Local release builds may run out of space | Dev env — `cargo clean` between milestones |
+| 2 | Disk free ~14 GiB; Rust `target/` is large | Local release builds may run out of space | Dev env — `cargo clean` between milestones |
 | 3 | Windows still uses native decorations while the header draws the designed cluster | Duplicate caption buttons until the S17 packaging pass | Sprint 17 |
 | 4 | `Checkbox` and `Tooltip` are inferred (no Figma node) | Visual drift risk when a designed screen first uses them | Sprint 9 review |
 | 5 | Overlay/menu keyboard behaviour is inferred (no prototype) | Interaction may differ from the intended design | Manual review |
 | 6 | Overview 1280/1024 layouts not manually resized; no E2E harness yet | Two acceptance items remain pending; component tests cover behaviour | Sprint 15 hardening |
 | 7 | `3:1334` shield is drawn at 28px but uses the shared 32px icon size | 4px visual difference on the workspace card | Design review |
 | 8 | New Download 1280/1024 layout and keyboard-only pass not manually exercised | Save card is `w-full` below 1280; native controls implemented but unverified by hand | Sprint 15 hardening |
-| 9 | Desktop `analyze_url` returns `E_ENGINE_UNAVAILABLE` | Expected until Sprint 8; browser/tests use fixtures | Sprint 8 |
+| 9 | Conversion failure removes the staged source (no fallback file) | A failed MP3/M4A/Opus/FLAC conversion loses the download; revisit in Sprint 10 conversion work | Sprint 10 |
+| 10 | Video-only formats are not merged with audio | The UI marks them “No audio”; choose a progressive format or wait for merge support | Sprint 10 |
+| 11 | macOS `.dmg` resource layout not yet built | `bundle.resources` is validated by `cargo` and exercised by Windows CI; the first macOS release bundle is Sprint 17 | Sprint 17 |
 
 ## Known limitations of the audit
 
@@ -254,6 +293,9 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 - Sprint 7 deviations recorded in `docs/pages/02-new-download/ACCEPTANCE_CRITERIA.md`: engine-unavailable desktop
   analysis; collapsed format/quality sections; inferred audio targets; ready-state “Analyze another link”; readable
   output filename; Download-as-retry; `?job=` highlight deferred to Sprint 9.
+- Sprint 8 deviation: downloads stage in a hidden `.vydexio-<jobId>` directory instead of a `<jobId>.part` file because
+  yt-dlp strips a trailing `.part` from its output template; `mediaKind` is advisory on the `download` wire schema;
+  `engine/**` is excluded from ESLint (the Python venv ships a JS file).
 
 ## Design gaps that must be resolved before affected milestones
 
@@ -268,10 +310,11 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Sprint 8 — Python engine v1 (M5).** Build `vydexio_engine` (NDJSON loop, handshake, probe via yt-dlp, download
-   with explicit argv, cancel/cleanup), the Rust `engine/process.rs` supervisor, and the Windows CI engine artifact
-   (ADR-012). Sprint 7 left the typed `analyze_url`/`start_download` boundary ready for it.
+1. **Sprint 9 — Queue (M6).** Job state machine + transition guards, 1–4 semaphore with FIFO ordering, pause/resume
+   (honest `isResumable`), cancel/retry, event coalescing into TanStack Query, persisted queue and startup
+   reconciliation. The engine already emits `job.progress`/`job.completed`/`job.failed`/`job.state`, and
+   `cancel_download` is registered but not yet wired into the UI.
 2. Run a human/image-capable pixel pass on `3:1348`, `3:3467`, `3:4154`, `3:3640`–`3:4025` and the Overview frames,
    then record the result in the page-spec verification logs (Blockers #1).
 3. Manual resize + keyboard pass at 1280×800 and 1024×768 for Overview and New Download (Blockers #6/#8).
-4. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~20 GiB free.
+4. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~14 GiB free.

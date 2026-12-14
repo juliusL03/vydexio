@@ -150,3 +150,25 @@ on macOS (non-native and misleading).
 account for the native title bar. If custom chrome is ever adopted, the cluster component already exists and `ADR-013`
 must be superseded. Windows native decorations remain until the S17 packaging pass; the in-app cluster is the designed
 surface and is verified there.
+
+---
+
+## ADR-014 — Engine ships as a PyInstaller one-folder resource
+
+**Status:** Approved (2026-12-14)
+**Context:** The Python sidecar must ship inside both the macOS `.app` and the Windows install folder. Tauri's
+`externalBin` accepts one file per target triple, while PyInstaller one-file bundles re-extract to a temp directory
+on every launch and must re-execute themselves for yt-dlp. One-folder keeps the engine executable as
+`sys.executable`, which the yt-dlp child-process hand-off relies on.
+**Decision:** Build the engine with PyInstaller in **one-folder** mode (`engine/build/pyinstaller.spec`), stage it at
+`src-tauri/engine-dist/vydexio-engine`, and copy the whole tree with `bundle.resources` as `engine`. The driver
+resolves, in order: `VYDEXIO_ENGINE_BIN`, `resource_dir/engine/<exe>`, `resource_dir/engine/vydexio-engine/<exe>`,
+`resource_dir/<exe>`, the staged repo build (dev), then the engine virtualenv/system Python (debug builds only).
+A committed `src-tauri/engine-dist/.gitkeep` keeps the resource path valid before the engine is built, so
+`cargo fmt`/`clippy`/`test` do not require a 30 MiB artifact; release builds must run `./scripts/build-engine.sh`
+(or `python engine/build/build.py` on Windows) first.
+**Alternatives rejected:** one-file (`externalBin`-friendly but per-launch extraction cost and temp cleanup);
+committing the artifact (30 MiB, stale binaries); requiring a full engine build before every `cargo` command.
+**Consequences:** Windows CI builds the engine before the NSIS bundle (ADR-012); the engine build script runs a
+handshake smoke test so a broken artifact fails the build, not the first download. The macOS developer machine still
+uses the debug fallback so `pnpm tauri dev` works without rebuilding the sidecar.

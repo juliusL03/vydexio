@@ -300,21 +300,34 @@ and tests); format/quality sections collapsed into one radio list; audio targets
 
 ---
 
-### Sprint 8 — Python engine v1 (M5)
+### Sprint 8 — Python engine v1 (M5) — **CLOSED 2026-12-14**
 
 **Goal:** a real file lands on disk.
 
-- [ ] `vydexio_engine` package: NDJSON loop, handshake token, stderr logging
-- [ ] `probe` via yt-dlp; normalize formats/audio targets; refusal classification
-- [ ] `download` with explicit argv, `.part` file, progress notifications, atomic rename
-- [ ] `cancel` killing the subprocess; partial cleanup
-- [ ] Rust `engine/process.rs`: spawn, 5 s handshake timeout, restart, orphan cleanup
-- [ ] SSRF guard + filename sanitizer + path containment
-- [ ] PyInstaller one-folder spec; per-arch build script
-- [ ] **Windows CI job** builds the engine and a `.exe` (ADR-012) — prove the sidecar packages for Windows now, not at release
+- [x] `vydexio_engine` package: NDJSON loop, handshake token, stderr logging
+- [x] `probe` via yt-dlp; normalize formats/audio targets; refusal classification
+- [x] `download` with explicit argv, hidden staging directory, progress notifications, atomic rename
+- [x] `cancel` killing the process group; staging cleanup
+- [x] Rust `engine/process.rs`: spawn, 5 s handshake timeout, restart, orphan cleanup
+- [x] SSRF guard + filename sanitizer + path containment
+- [x] PyInstaller one-folder spec; per-arch build script
+- [x] **Windows CI job** builds the engine and a `.exe` (ADR-012) — prove the sidecar packages for Windows now, not at release
 
-**Exit:** direct MP4 downloads correctly; cancel leaves no partial; DRM/auth/geo samples return the right codes; `pytest` green.
-**Risk:** yt-dlp pinning and extractor churn — pin exactly, record the version in `CHANGELOG.md`.
+**Exit:** verified with the packaged binary against a direct MP4 (probe → download → 969 201-byte file → cancel → clean
+shutdown 0, no `.vydexio-*` leftovers); DRM/auth/geo/paywall text maps to typed refusal codes in `policy.py` tests;
+`pytest` green.
+**Evidence:** `pytest engine/tests` **47/47** (macOS + Windows CI matrix); `cargo test` **41/41**; JS
+`pnpm test` **159/159**; `pnpm build` green; lint/clippy zero warnings; `scripts/build-engine.sh` stages a 30.6 MiB
+one-folder build and passes a handshake smoke test; Windows CI builds the sidecar then the NSIS installer.
+**Deviation:** the contract's `<jobId>.part` file became a hidden `.vydexio-<jobId>` staging directory — yt-dlp's HTTP
+downloader strips a trailing `.part` from the output template (`undo_temp_name`) even with `--no-part`, which made the
+finalize step look for a file that did not exist. The directory keeps the same-filesystem atomic rename, supports
+`%(ext)s`, and gives future merging a place to write. `mediaKind` was added as an advisory `download` param. A committed
+`src-tauri/engine-dist/.gitkeep` keeps Tauri's `bundle.resources` path valid so `cargo` gates work before the engine is
+built.
+**Risk (residual):** conversion failure deletes the staged source (Sprint 9/10 should keep it); video-only formats are
+not merged with audio yet, so the UI warns “No audio” instead of producing a muxed file; extractor churn is contained by
+the exact `yt-dlp==2026.12.12` pin recorded in `engine/requirements.lock` and `CHANGELOG.md`.
 
 ---
 

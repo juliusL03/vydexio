@@ -54,7 +54,9 @@ Content Security Policy in `tauri.conf.json`: `default-src 'self'`; no remote sc
 ## Filesystem rules
 
 - Only two writable roots: the user-selected download folder and the app-managed temp folder.
-- Atomic writes: download to `<jobId>.part`, `fsync`, verify size, then rename. Never expose partial files as complete.
+- Atomic writes: the engine stages the payload in a hidden `.vydexio-<jobId>` directory inside the destination
+  folder, `fsync`s it, verifies size, then renames it into place. Never expose partial files as complete. Staging
+  directories are removed on cancel/failure and swept on startup after a crash.
 - Deleting a file requires an explicit confirm and uses the OS trash (`trash` crate), not `unlink`.
 - Symlinks: refuse to follow a symlinked output directory outside the approved root.
 
