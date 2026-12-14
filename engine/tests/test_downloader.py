@@ -87,8 +87,9 @@ def test_command_uses_explicit_argv_and_a_hidden_staging_dir(tmp_path: Path) -> 
     assert command[:1] == ["engine"]
     assert "--no-part" in command
     assert command[command.index("-f") + 1] == "v-1080"
-    template = command[command.index("-o") + 1]
-    assert template.endswith("/.vydexio-job-1/media.%(ext)s")
+    template = Path(command[command.index("-o") + 1])
+    assert template == job.work_dir / "media.%(ext)s"
+    assert template.parent.name == ".vydexio-job-1"
     assert command[-1] == "https://media.example.org/film.mp4"
 
 
