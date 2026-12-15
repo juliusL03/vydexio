@@ -71,6 +71,14 @@ impl EngineManager {
             ))
         }
     }
+
+    pub fn pause_download(&self, job_id: &str) -> Result<bool, AppError> {
+        let value = self.call("pause", json!({ "jobId": job_id }), CONTROL_TIMEOUT)?;
+        Ok(value
+            .get("paused")
+            .and_then(Value::as_bool)
+            .unwrap_or(false))
+    }
 }
 
 fn accepted(value: &Value) -> bool {

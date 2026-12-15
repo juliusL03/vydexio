@@ -34,6 +34,7 @@ class RpcRequest:
 METHODS = {
     "probe",
     "download",
+    "pause",
     "cancel",
     "convert",
     "thumbnail",
@@ -47,6 +48,7 @@ _SCHEMAS: dict[str, tuple[set[str], set[str]]] = {
         {"jobId", "url", "outputDir", "tempDir", "outputName"},
         {"formatId", "convertTo", "resume", "mediaKind"},
     ),
+    "pause": ({"jobId"}, set()),
     "cancel": ({"jobId"}, {"deletePartial"}),
     "convert": ({"jobId", "inputPath", "target", "outputDir"}, set()),
     "thumbnail": ({"jobId", "inputPath", "outputPath"}, {"atSec"}),

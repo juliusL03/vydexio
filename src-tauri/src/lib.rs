@@ -36,6 +36,8 @@ pub fn run() {
 
             let mut connection = db::open(&data_dir.join("vydexio.db"))?;
             db::migrate(&mut connection)?;
+            // A crash or forced quit leaves active rows behind; mark them interrupted.
+            let _ = db::reconcile_interrupted(&connection);
 
             // Best effort: the app must still open if the folder is read-only.
             let download_folder = settings::ensure_download_folder(&handle).ok();
@@ -103,7 +105,12 @@ pub fn run() {
             commands::app_bootstrap,
             commands::analyze_url,
             commands::start_download,
+            commands::pause_download,
+            commands::resume_download,
+            commands::retry_download,
             commands::cancel_download,
+            commands::clear_queue,
+            commands::remove_download,
             commands::list_queue,
             commands::choose_download_folder,
             commands::list_library,

@@ -9,7 +9,6 @@ use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
 use crate::db;
-use crate::engine::DownloadParams;
 use crate::error::{AppError, ErrorCode};
 use crate::models::{
     AnalyzeArgs, AnalyzeResult, BootstrapPayload, DownloadJob, Entitlement, IdArgs, LibraryItem,
@@ -78,9 +77,8 @@ pub async fn analyze_url(
     })?
 }
 
-/// Creates a `waiting` row, asks the engine to start, and flips the row to
-/// `active` only after the engine accepts. A rejected request leaves no phantom
-/// queue entry.
+/// Creates a `waiting` row, then schedules it. The scheduler respects the
+/// configured concurrency limit and starts jobs FIFO.
 #[tauri::command]
 pub async fn start_download(
     app: AppHandle,
@@ -97,8 +95,6 @@ pub async fn start_download(
     let settings = settings::load(&app)?;
     let output_dir = PathBuf::from(&settings.download_folder);
     std::fs::create_dir_all(&output_dir)?;
-    let temp_dir = state.cache_dir.join("tmp");
-    std::fs::create_dir_all(&temp_dir)?;
 
     let fallback_extension = match args.media_kind {
         MediaKind::Audio => "m4a",
@@ -163,60 +159,25 @@ pub async fn start_download(
             .map_err(|_| AppError::internal("The database lock is poisoned."))?;
         db::insert_download(&connection, &job, &output_name)?;
     }
+    emit_job_updated(&app, &job);
+    emit_queue_changed(&app, &state);
+    schedule_queue(&app, &state).await?;
 
-    let engine = state.engine.clone();
-    let job_id = job.id.clone();
-    let url_for_resolution = url.clone();
-    let url_string = url.to_string();
-    let format_id = args.format_id.clone();
-    let convert_to = args.convert_to.clone();
-    let output_dir_string = output_dir.to_string_lossy().to_string();
-    let temp_dir_string = temp_dir.to_string_lossy().to_string();
-    let output_name_for_engine = output_name.clone();
-    let media_kind = args.media_kind.as_str();
-
-    let accepted = tauri::async_runtime::spawn_blocking(move || {
-        url_policy::assert_public_resolution(&url_for_resolution)?;
-        let params = DownloadParams {
-            job_id: &job_id,
-            url: &url_string,
-            output_dir: output_dir_string,
-            temp_dir: temp_dir_string,
-            output_name: &output_name_for_engine,
-            format_id: format_id.as_deref(),
-            convert_to: convert_to.as_deref(),
-            resume: false,
-            media_kind,
-        };
-        engine.start_download(&params)
-    })
-    .await
-    .map_err(|error| {
-        AppError::internal("The download task stopped unexpectedly.").with_detail(error.to_string())
-    })?;
-
-    if let Err(error) = accepted {
-        let _ = {
-            let connection = state
-                .db
-                .lock()
-                .map_err(|_| AppError::internal("The database lock is poisoned."))?;
-            db::delete_download(&connection, &job.id)
-        };
-        return Err(error);
-    }
-
-    let connection = state
-        .db
-        .lock()
-        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
-    Ok(db::mark_download_active(&connection, &job.id)?.unwrap_or(job))
+    let job = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::get_download(&connection, &job.id)?.unwrap_or(job)
+    };
+    Ok(job)
 }
 
 /// Asks the engine to stop and remove the partial file. The queue row is marked
 /// `canceled` even if the engine already reported the same state.
 #[tauri::command]
 pub async fn cancel_download(
+    app: AppHandle,
     state: State<'_, AppState>,
     args: IdArgs,
 ) -> Result<DownloadJob, AppError> {
@@ -233,21 +194,400 @@ pub async fn cancel_download(
         return Ok(current);
     }
 
-    let engine = state.engine.clone();
-    let job_id = args.id.clone();
-    tauri::async_runtime::spawn_blocking(move || engine.cancel_download(&job_id, true))
-        .await
-        .map_err(|error| {
-            AppError::internal("The cancellation task stopped unexpectedly.")
-                .with_detail(error.to_string())
-        })??;
+    // Waiting/paused/interrupted rows may not have an engine process.
+    if matches!(current.status.as_str(), "active" | "pausing" | "converting") {
+        let engine = state.engine.clone();
+        let job_id = args.id.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || engine.cancel_download(&job_id, true))
+            .await
+            .map_err(|error| {
+                AppError::internal("The cancellation task stopped unexpectedly.")
+                    .with_detail(error.to_string())
+            })?;
+    }
 
-    let connection = state
+    let job = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::set_download_status(&connection, &args.id, "canceled", false)?
+            .ok_or_else(|| AppError::not_found("That download no longer exists."))?
+    };
+    // Best-effort cleanup of any staged dir.
+    {
+        let settings = settings::load(&app).ok();
+        if let Some(settings) = settings {
+            let root = PathBuf::from(settings.download_folder);
+            let work = root.join(format!(".vydexio-{}", args.id));
+            let _ = std::fs::remove_dir_all(work);
+        }
+    };
+    emit_job_updated(&app, &job);
+    emit_queue_changed(&app, &state);
+    let _ = schedule_queue(&app, &state).await;
+    Ok(job)
+}
+
+fn emit_queue_changed(app: &AppHandle, state: &State<'_, AppState>) {
+    let counts = state
         .db
         .lock()
-        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
-    db::set_download_status(&connection, &args.id, "canceled", false)?
-        .ok_or_else(|| AppError::not_found("That download no longer exists."))
+        .ok()
+        .and_then(|connection| db::queue_counts(&connection).ok());
+    if let Some((active, waiting)) = counts {
+        let _ = tauri::Emitter::emit(
+            app,
+            "queue:changed",
+            serde_json::json!({"active": active, "waiting": waiting}),
+        );
+    }
+}
+
+fn emit_job_updated(app: &AppHandle, job: &DownloadJob) {
+    let _ = tauri::Emitter::emit(app, "download:updated", job);
+}
+
+async fn launch_job(
+    app: &AppHandle,
+    state: &State<'_, AppState>,
+    job: &DownloadJob,
+    resume: bool,
+) -> Result<DownloadJob, AppError> {
+    let settings = settings::load(app)?;
+    let output_dir = PathBuf::from(&settings.download_folder);
+    std::fs::create_dir_all(&output_dir)?;
+    let temp_dir = state.cache_dir.join("tmp");
+    std::fs::create_dir_all(&temp_dir)?;
+
+    let output_name = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::get_download_output_name(&connection, &job.id)?.unwrap_or_else(|| {
+            format!(
+                "{}.{}",
+                job.title,
+                job.container.clone().unwrap_or_else(|| "mp4".into())
+            )
+        })
+    };
+
+    // Claim before calling the engine so schedulers don't double-start it.
+    let claimed = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::mark_download_active(&connection, &job.id)?
+    };
+    let Some(claimed) = claimed else {
+        return Ok(job.clone());
+    };
+    emit_job_updated(app, &claimed);
+    emit_queue_changed(app, state);
+
+    let engine = state.engine.clone();
+    let job_id = job.id.clone();
+    let url_string = job.source_url.clone();
+    let format_id = job.format_id.clone();
+    let convert_to: Option<String> = None;
+    let output_dir_string = output_dir.to_string_lossy().to_string();
+    let temp_dir_string = temp_dir.to_string_lossy().to_string();
+    let media_kind = job.media_kind.as_str().to_string();
+    let url_for_resolution = url_policy::validate(&url_string)?;
+
+    let accepted = tauri::async_runtime::spawn_blocking(move || {
+        url_policy::assert_public_resolution(&url_for_resolution)?;
+        let params = crate::engine::DownloadParams {
+            job_id: &job_id,
+            url: &url_string,
+            output_dir: output_dir_string,
+            temp_dir: temp_dir_string,
+            output_name: &output_name,
+            format_id: format_id.as_deref(),
+            convert_to: convert_to.as_deref(),
+            resume,
+            media_kind: &media_kind,
+        };
+        engine.start_download(&params)
+    })
+    .await
+    .map_err(|error| {
+        AppError::internal("The download task stopped unexpectedly.").with_detail(error.to_string())
+    })?;
+
+    if let Err(error) = accepted {
+        let failed = {
+            let connection = state
+                .db
+                .lock()
+                .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+            db::fail_download(
+                &connection,
+                &job.id,
+                error.code,
+                &error.message,
+                error.retryable,
+            )?
+        };
+        if let Some(failed) = failed.clone() {
+            emit_job_updated(app, &failed);
+            let _ = tauri::Emitter::emit(
+                app,
+                "download:failed",
+                serde_json::json!({"id": job.id, "error": error}),
+            );
+        }
+        emit_queue_changed(app, state);
+        return failed.ok_or(error);
+    }
+
+    Ok(claimed)
+}
+
+async fn schedule_queue(app: &AppHandle, state: &State<'_, AppState>) -> Result<(), AppError> {
+    let settings = settings::load(app)?;
+    let limit = settings.concurrency as u64;
+    loop {
+        let (active, waiting_count) = {
+            let connection = state
+                .db
+                .lock()
+                .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+            db::queue_counts(&connection)?
+        };
+        if waiting_count == 0 || active >= limit {
+            emit_queue_changed(app, state);
+            return Ok(());
+        }
+        let slots = limit.saturating_sub(active);
+        let waiting = {
+            let connection = state
+                .db
+                .lock()
+                .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+            db::list_waiting_downloads(&connection, slots)?
+        };
+        if waiting.is_empty() {
+            emit_queue_changed(app, state);
+            return Ok(());
+        }
+        for job in waiting {
+            // Heuristic: a waiting row with preserved progress and no error is a
+            // resumed/interrupted job that should continue from partial bytes.
+            let resume = job.is_resumable && job.progress > 0.0 && job.error_code.is_none();
+            let _ = launch_job(app, state, &job, resume).await;
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn pause_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<DownloadJob, AppError> {
+    let current = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::get_download(&connection, &args.id)?
+            .ok_or_else(|| AppError::not_found("That download no longer exists."))?
+    };
+
+    match current.status.as_str() {
+        "waiting" => {
+            let job = {
+                let connection = state
+                    .db
+                    .lock()
+                    .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+                db::mark_download_paused(&connection, &args.id, true)?
+                    .ok_or_else(|| AppError::not_found("That download no longer exists."))?
+            };
+            emit_job_updated(&app, &job);
+            emit_queue_changed(&app, &state);
+            Ok(job)
+        }
+        "active" => {
+            {
+                let connection = state
+                    .db
+                    .lock()
+                    .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+                let _ = db::mark_download_pausing(&connection, &args.id)?;
+            }
+            let engine = state.engine.clone();
+            let job_id = args.id.clone();
+            let paused =
+                tauri::async_runtime::spawn_blocking(move || engine.pause_download(&job_id))
+                    .await
+                    .map_err(|error| {
+                        AppError::internal("The pause task stopped unexpectedly.")
+                            .with_detail(error.to_string())
+                    })??;
+            // Engine emits job.state paused; but ensure DB reflects paused.
+            let job = {
+                let connection = state
+                    .db
+                    .lock()
+                    .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+                db::mark_download_paused(&connection, &args.id, paused)?
+                    .ok_or_else(|| AppError::not_found("That download no longer exists."))?
+            };
+            emit_job_updated(&app, &job);
+            emit_queue_changed(&app, &state);
+            let _ = schedule_queue(&app, &state).await;
+            Ok(job)
+        }
+        "pausing" | "paused" => Ok(current),
+        _ => Ok(current),
+    }
+}
+
+#[tauri::command]
+pub async fn resume_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<DownloadJob, AppError> {
+    let current = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::get_download(&connection, &args.id)?
+            .ok_or_else(|| AppError::not_found("That download no longer exists."))?
+    };
+    if !matches!(current.status.as_str(), "paused" | "interrupted" | "failed") {
+        return Ok(current);
+    }
+    let can_resume = current.is_resumable && current.status != "failed";
+    let job = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::reset_download_for_retry(&connection, &args.id, !can_resume)?
+            .ok_or_else(|| AppError::not_found("That download no longer exists."))?
+    };
+    emit_job_updated(&app, &job);
+    emit_queue_changed(&app, &state);
+
+    // If resumable, launch directly with resume=true; otherwise scheduler will pick it up.
+    if can_resume {
+        // Respect concurrency: only launch directly if there is a slot.
+        let settings = settings::load(&app)?;
+        let active = {
+            let connection = state
+                .db
+                .lock()
+                .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+            db::count_active_downloads(&connection)?
+        };
+        if active < settings.concurrency as u64 {
+            return launch_job(&app, &state, &job, true).await;
+        }
+        // No slot; leave as waiting, scheduler/next completion will pick it up.
+        return Ok(job);
+    }
+    schedule_queue(&app, &state).await?;
+    let job = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::get_download(&connection, &args.id)?.unwrap_or(job)
+    };
+    Ok(job)
+}
+
+#[tauri::command]
+pub async fn retry_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<DownloadJob, AppError> {
+    let current = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::get_download(&connection, &args.id)?
+            .ok_or_else(|| AppError::not_found("That download no longer exists."))?
+    };
+    if !matches!(
+        current.status.as_str(),
+        "failed" | "canceled" | "interrupted" | "completed"
+    ) {
+        return Ok(current);
+    }
+    let job = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::reset_download_for_retry(&connection, &args.id, true)?
+            .ok_or_else(|| AppError::not_found("That download no longer exists."))?
+    };
+    emit_job_updated(&app, &job);
+    emit_queue_changed(&app, &state);
+    schedule_queue(&app, &state).await?;
+    let job = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::get_download(&connection, &args.id)?.unwrap_or(job)
+    };
+    Ok(job)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearQueueArgs {
+    pub scope: String,
+}
+
+#[tauri::command]
+pub async fn clear_queue(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    args: ClearQueueArgs,
+) -> Result<serde_json::Value, AppError> {
+    let removed = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::clear_queue(&connection, &args.scope)?
+    };
+    emit_queue_changed(&app, &state);
+    Ok(serde_json::json!({ "removed": removed }))
+}
+
+#[tauri::command]
+pub async fn remove_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<serde_json::Value, AppError> {
+    {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        // Only remove terminal rows.
+        connection.execute(
+            "DELETE FROM downloads WHERE id = ?1 AND status IN ('completed','failed','canceled','interrupted')",
+            rusqlite::params![args.id],
+        )?;
+    }
+    emit_queue_changed(&app, &state);
+    Ok(serde_json::json!({ "ok": true }))
 }
 
 #[tauri::command]

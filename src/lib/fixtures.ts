@@ -392,7 +392,103 @@ export function resetFixtures(): void {
   fixtureSequence = 0;
 }
 
+const QUEUE_FIXTURES: DownloadJob[] = [
+  {
+    id: "q-active",
+    title: "Alpine escape — Official film.mp4",
+    sourceUrl: EXAMPLE_VIDEO_URL,
+    sourceSite: EXAMPLE_HOST,
+    mediaKind: "video",
+    formatId: "v-1080",
+    qualityLabel: "1080p · MP4",
+    container: "mp4",
+    status: "active",
+    progress: 0.64,
+    speedBps: 7_340_032,
+    etaSec: 52,
+    downloadedBytes: 158_720_000,
+    totalBytes: 248_000_000,
+    attempt: 1,
+    isResumable: true,
+    createdAt: Date.now() - 60_000,
+  },
+  {
+    id: "q-waiting",
+    title: "Ocean currents — Field notes.webm",
+    sourceUrl: "https://media.example.org/ocean.webm",
+    sourceSite: EXAMPLE_HOST,
+    mediaKind: "video",
+    qualityLabel: "720p · WebM",
+    container: "webm",
+    status: "waiting",
+    progress: 0,
+    attempt: 1,
+    isResumable: true,
+    createdAt: Date.now() - 50_000,
+  },
+  {
+    id: "q-paused",
+    title: "Designing with sound.mp3",
+    sourceUrl: EXAMPLE_AUDIO_URL,
+    sourceSite: EXAMPLE_HOST,
+    mediaKind: "audio",
+    qualityLabel: "MP3 · 320 kbps",
+    container: "mp3",
+    status: "paused",
+    progress: 0.31,
+    downloadedBytes: 5_766_000,
+    totalBytes: 18_600_000,
+    attempt: 1,
+    isResumable: true,
+    createdAt: Date.now() - 40_000,
+  },
+  {
+    id: "q-failed",
+    title: "Night drive — Timelapse.mp4",
+    sourceUrl: "https://media.example.org/night-drive.mp4",
+    sourceSite: EXAMPLE_HOST,
+    mediaKind: "video",
+    qualityLabel: "1080p · MP4",
+    container: "mp4",
+    status: "failed",
+    progress: 0.12,
+    downloadedBytes: 29_760_000,
+    totalBytes: 248_000_000,
+    errorCode: "E_NETWORK",
+    errorMessage: "Connection reset. Check your network and retry.",
+    attempt: 2,
+    isResumable: true,
+    createdAt: Date.now() - 30_000,
+  },
+  {
+    id: "q-completed",
+    title: "City walk — B-roll.mp4",
+    sourceUrl: "https://media.example.org/city-walk.mp4",
+    sourceSite: EXAMPLE_HOST,
+    mediaKind: "video",
+    qualityLabel: "1080p · MP4",
+    container: "mp4",
+    status: "completed",
+    progress: 1,
+    downloadedBytes: 92_000_000,
+    totalBytes: 92_000_000,
+    filePath: "~/Downloads/VYDEXIO/City walk — B-roll.mp4",
+    attempt: 1,
+    isResumable: false,
+    createdAt: Date.now() - 20_000,
+    completedAt: Date.now() - 10_000,
+  },
+];
+
+function ensureQueueFixtures() {
+  if (fixtureDownloads.length === 0 && fixtureSequence === 0) {
+    fixtureDownloads = [...QUEUE_FIXTURES];
+    fixtureSequence = QUEUE_FIXTURES.length;
+  }
+}
+
 export function fixtureQueue(): DownloadJob[] {
+  ensureQueueFixtures();
   return [...fixtureDownloads];
 }
 
@@ -423,6 +519,80 @@ export function fixtureStartDownload(args: StartDownloadArgs): DownloadJob {
 
   fixtureDownloads = [job, ...fixtureDownloads];
   return job;
+}
+
+function updateFixtureJob(id: string, patch: Partial<Record<keyof DownloadJob, unknown>>): DownloadJob {
+  const index = fixtureDownloads.findIndex((job) => job.id === id);
+  if (index < 0) throw new FixtureCommandError({ code: "E_NOT_FOUND", message: "That download no longer exists.", retryable: false });
+  const base = { ...fixtureDownloads[index] } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) delete base[k];
+    else base[k] = v;
+  }
+  const updated = base as unknown as DownloadJob;
+  fixtureDownloads = fixtureDownloads.map((job) => (job.id === id ? updated : job));
+  return updated;
+}
+
+export function fixturePauseDownload(id: string): DownloadJob {
+  const job = fixtureQueue().find((item) => item.id === id);
+  if (!job) throw new FixtureCommandError({ code: "E_NOT_FOUND", message: "That download no longer exists.", retryable: false });
+  if (job.status === "paused") return job;
+  return updateFixtureJob(id, { status: "paused", speedBps: undefined, etaSec: undefined });
+}
+
+export function fixtureResumeDownload(id: string): DownloadJob {
+  const job = fixtureQueue().find((item) => item.id === id);
+  if (!job) throw new FixtureCommandError({ code: "E_NOT_FOUND", message: "That download no longer exists.", retryable: false });
+  if (job.status !== "paused" && job.status !== "interrupted" && job.status !== "failed") return job;
+  const restart = !job.isResumable || job.status === "failed";
+  return updateFixtureJob(id, {
+    status: "waiting",
+    progress: restart ? 0 : job.progress,
+    downloadedBytes: restart ? undefined : job.downloadedBytes,
+    speedBps: undefined,
+    etaSec: undefined,
+    errorCode: undefined,
+    errorMessage: undefined,
+    attempt: restart ? job.attempt + 1 : job.attempt,
+  });
+}
+
+export function fixtureRetryDownload(id: string): DownloadJob {
+  const job = fixtureQueue().find((item) => item.id === id);
+  if (!job) throw new FixtureCommandError({ code: "E_NOT_FOUND", message: "That download no longer exists.", retryable: false });
+  return updateFixtureJob(id, {
+    status: "waiting",
+    progress: 0,
+    downloadedBytes: undefined,
+    speedBps: undefined,
+    etaSec: undefined,
+    errorCode: undefined,
+    errorMessage: undefined,
+    attempt: job.attempt + 1,
+    completedAt: undefined,
+  });
+}
+
+export function fixtureCancelDownload(id: string): DownloadJob {
+  return updateFixtureJob(id, { status: "canceled", speedBps: undefined, etaSec: undefined, isResumable: false });
+}
+
+export function fixtureClearQueue(scope: "completed" | "all_terminal"): { removed: number } {
+  ensureQueueFixtures();
+  const terminal = new Set(["completed", "failed", "canceled", "interrupted"]);
+  const before = fixtureDownloads.length;
+  fixtureDownloads = fixtureDownloads.filter((job) => {
+    if (scope === "completed") return job.status !== "completed";
+    return !terminal.has(job.status);
+  });
+  return { removed: before - fixtureDownloads.length };
+}
+
+export function fixtureRemoveDownload(id: string): { ok: true } {
+  ensureQueueFixtures();
+  fixtureDownloads = fixtureDownloads.filter((job) => !(job.id === id && ["completed","failed","canceled","interrupted"].includes(job.status)));
+  return { ok: true };
 }
 
 export function fixtureChooseFolder(settings: Settings): Settings {

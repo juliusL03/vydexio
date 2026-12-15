@@ -3,6 +3,46 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 9 code complete (2026-12-15)
+
+### Added
+- Download Queue screen (`src/routes/download-queue/`): `index.tsx` (filters/counts, bulk start/pause/clear, live
+  TanStack Query state, Tauri event wiring with 200ms progress coalescing, keyboard shortcuts, cancel confirm),
+  `QueueRow.tsx` (status/progress/speed/ETA/meta, primary action, row menu), `queue-model.ts` (filter/sort/status/action
+  helpers).
+- Rust queue control commands: `pause_download`, `resume_download`, `retry_download`, `clear_queue`, `remove_download`;
+  `start_download` now inserts a waiting row and schedules via FIFO/concurrency limit.
+- Rust queue scheduler/helpers in `commands.rs`: `schedule_queue` (respects settings concurrency 1–4), `launch_job`
+  (claim-before-start, resume heuristic), queue/job event emit helpers.
+- DB queue lifecycle helpers in `db.rs`: `mark_download_pausing`, `mark_download_paused`, `reset_download_for_retry`,
+  `clear_queue`, `reconcile_interrupted`, `count_active_downloads`, `list_waiting_downloads`, `queue_counts`,
+  `get_download_output_name`; tests for reconcile/clear/retry/reset.
+- Engine pause support: `pause` JSON-RPC method (`engine/vydexio_engine/protocol.py`, `__main__.py`), downloader
+  `pause()`/`_stop()` keeps staging dir and emits `job.state {state:"paused", resumable:true}` (`downloader.py`).
+- Frontend IPC/fixtures for queue actions: pause/resume/retry/cancel/clear/remove command routing and seeded queue
+  fixtures for browser-mode QA.
+
+### Changed
+- Startup reconciliation marks orphaned `active/pausing/converting/canceling` rows as `interrupted` (`db::reconcile_interrupted`,
+  wired in `lib.rs` setup).
+- Engine notification handling (`engine/notifications.rs`) now emits `queue:changed` and schedules the next waiting job on
+  completion/failure/cancel/interrupted/paused; next-start uses a resume heuristic (`resumable && progress>0 && no error`).
+- `cleanup_partials` preserves `.vydexio-*` staging dirs (resumable paused/interrupted jobs) and only removes legacy
+  partial files (`engine/process.rs`); test updated.
+- `commands::cancel_download` handles non-engine states (waiting/paused/interrupted), cleans staging dir best-effort,
+  emits updates, and schedules next.
+
+### Notes
+- Verified: `pnpm typecheck`; `pnpm lint` (zero warnings); `pnpm test` **159/159**; `pnpm build` green;
+  `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; `cargo test` **45/45**;
+  `engine/.venv/bin/python -m pytest engine/tests` **47/47**.
+- Deviation (design gap): no Figma empty-queue frame (`3:2434` shows populated rows). Queue uses shared `EmptyState`
+  with "New download" CTA; documented in `PROJECT_STATUS.md`.
+- Contract note: added `remove_download` command for per-row terminal-row removal (UI convenience). Bulk clear uses
+  existing `clear_queue` scope (`completed`/`all_terminal`).
+- Manual desktop QA still pending (required for Sprint 9 exit): real pause/resume/cancel/retry against engine, restart
+  mid-download recovery, 10-job event-storm final-state integrity, and non-resumable source showing "Restart" (not "Resume").
+
 ## [Unreleased] — Sprint 8 closed (2026-12-14)
 
 ### Added

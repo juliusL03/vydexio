@@ -331,19 +331,25 @@ the exact `yt-dlp==2026.12.12` pin recorded in `engine/requirements.lock` and `C
 
 ---
 
-### Sprint 9 — Queue (M6)
+### Sprint 9 — Queue (M6) — **CODE COMPLETE 2026-12-15 (manual QA pending)**
 
 **Goal:** multiple downloads under control, surviving restart.
 
-- [ ] Job state machine + transition guards in Rust
-- [ ] Semaphore concurrency (1–4), FIFO ordering, persisted queue
-- [ ] Pause/resume with `isResumable` awareness; cancel with confirm; retry
-- [ ] Event coalescing (≤4/s/job) → TanStack Query patching
-- [ ] Clear completed; filters; pause all/resume all
-- [ ] Startup reconciliation: `active`/`pausing` → `interrupted`
-- [ ] Empty queue state (design gap — implement with `EmptyState`, log deviation)
+- [x] Job state machine + transition guards in Rust
+- [x] Semaphore concurrency (1–4), FIFO ordering, persisted queue
+- [x] Pause/resume with `isResumable` awareness; cancel with confirm; retry
+- [x] Event coalescing (≤4/s/job) → TanStack Query patching
+- [x] Clear completed; filters; pause all/resume all
+- [x] Startup reconciliation: `active`/`pausing` → `interrupted`
+- [x] Empty queue state (design gap — implement with `EmptyState`, log deviation)
 
-**Exit:** restart mid-download recovers; event storm (10 jobs) loses no final state.
+**Notes:** pause is a stop-and-keep-staging engine operation (`.vydexio-<jobId>` preserved); resume uses the engine
+`download` method with `resume:true` when resumable, otherwise restart (progress/attempt reset). Startup partial cleanup
+preserves work dirs for paused/interrupted jobs. Added `remove_download` for terminal-row removal (contract updated).
+Bulk start/pause is client-orchestrated.
+
+**Exit (code):** queue control/state machine/scheduler/events implemented; gates green. **Pending manual QA:** restart
+mid-download recovers; 10-job event storm loses no final state; non-`Accept-Ranges` source shows "Restart", not "Resume".
 **Risk:** resume honesty — test against a server without `Accept-Ranges` and show "Restart", not "Resume".
 
 ---

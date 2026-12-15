@@ -21,6 +21,7 @@ commands. `src/lib/ipc.ts` is the only call site, so the convention is enforced 
 | `cancel_download` | `{ id: string }` | `DownloadJob` |
 | `retry_download` | `{ id: string }` | `DownloadJob` |
 | `clear_queue` | `{ scope: "completed" \| "all_terminal" }` | `{ removed: number }` |
+| `remove_download` | `{ id: string }` | `{ ok: true }` |
 | `list_queue` | — | `DownloadJob[]` |
 | `list_history` | `{ query?, kind?, outcome?, sort?, cursor?, limit? }` | `Page<HistoryEntry>` |
 | `remove_history_entry` | `{ id: string }` | `{ ok: true }` |

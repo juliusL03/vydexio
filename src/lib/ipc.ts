@@ -3,8 +3,14 @@ import {
   FixtureCommandError,
   createFixtureOverview,
   fixtureAnalyze,
+  fixtureCancelDownload,
   fixtureChooseFolder,
+  fixtureClearQueue,
+  fixtureRemoveDownload,
+  fixturePauseDownload,
   fixtureQueue,
+  fixtureResumeDownload,
+  fixtureRetryDownload,
   fixtureScenario,
   fixtureStartDownload,
 } from "@/lib/fixtures";
@@ -81,6 +87,18 @@ function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
     }
     case "start_download":
       return fixtureStartDownload((args ?? {}) as unknown as StartDownloadArgs) as T;
+    case "pause_download":
+      return fixturePauseDownload(String((args as { id?: string })?.id ?? "")) as T;
+    case "resume_download":
+      return fixtureResumeDownload(String((args as { id?: string })?.id ?? "")) as T;
+    case "retry_download":
+      return fixtureRetryDownload(String((args as { id?: string })?.id ?? "")) as T;
+    case "cancel_download":
+      return fixtureCancelDownload(String((args as { id?: string })?.id ?? "")) as T;
+    case "clear_queue":
+      return fixtureClearQueue(((args as { scope?: "completed" | "all_terminal" })?.scope ?? "completed")) as T;
+    case "remove_download":
+      return fixtureRemoveDownload(String((args as { id?: string })?.id ?? "")) as T;
     case "list_queue":
       return fixtureQueue() as T;
     case "choose_download_folder":

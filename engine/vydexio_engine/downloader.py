@@ -46,6 +46,7 @@ class DownloadJob:
     resume: bool
     cancel_event: threading.Event = field(default_factory=threading.Event)
     delete_partial: bool = True
+    stop_state: str = "canceled"  # canceled | paused
     work_dir: Path | None = None
     target: Path | None = None
     process: subprocess.Popen | None = None
@@ -93,12 +94,20 @@ class DownloadManager:
         thread.start()
 
     def cancel(self, job_id: str, delete_partial: bool) -> None:
+        self._stop(job_id, delete_partial=delete_partial, stop_state="canceled")
+
+    def pause(self, job_id: str) -> bool:
+        """Stops the transfer but keeps staging for a later resume."""
+        return self._stop(job_id, delete_partial=False, stop_state="paused")
+
+    def _stop(self, job_id: str, *, delete_partial: bool, stop_state: str) -> bool:
         with self._lock:
             job = self._jobs.get(job_id)
         if job is None:
-            return
+            return False
 
         job.delete_partial = delete_partial
+        job.stop_state = stop_state
         job.cancel_event.set()
         _terminate(job.process)
         if job.thread is not None:
@@ -107,6 +116,7 @@ class DownloadManager:
             paths.remove_tree(job.work_dir)
         with self._lock:
             self._jobs.pop(job_id, None)
+        return True
 
     def shutdown(self) -> None:
         with self._lock:
@@ -212,7 +222,8 @@ class DownloadManager:
             _terminate(job.process)
             if job.delete_partial:
                 paths.remove_tree(job.work_dir)
-            self._notify("job.state", {"jobId": job.job_id, "state": "canceled", "resumable": False})
+            resumable = job.stop_state == "paused" and job.work_dir is not None and job.work_dir.exists()
+            self._notify("job.state", {"jobId": job.job_id, "state": job.stop_state, "resumable": resumable})
             self._forget(job.job_id)
             return
 

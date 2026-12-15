@@ -138,6 +138,10 @@ class EngineLoop:
         if request.method == "download":
             self._manager.start(request.params)
             return {"accepted": True}
+        if request.method == "pause":
+            job_id = str(request.params["jobId"])
+            paused = self._manager.pause(job_id)
+            return {"paused": paused}
         if request.method == "cancel":
             job_id = str(request.params["jobId"])
             delete_partial = bool(request.params.get("deletePartial", True))

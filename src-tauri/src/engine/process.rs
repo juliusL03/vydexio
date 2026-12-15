@@ -393,11 +393,10 @@ pub fn cleanup_partials(directories: &[&Path]) -> usize {
             let Ok(kind) = entry.file_type() else {
                 continue;
             };
-            if is_engine_work_dir(name) && kind.is_dir() {
-                if std::fs::remove_dir_all(entry.path()).is_ok() {
-                    removed += 1;
-                }
-            } else if is_engine_partial_file(name)
+            // Work dirs (.vydexio-<id>) may belong to paused/interrupted jobs that
+            // can be resumed after restart, so they are not swept blindly here.
+            // Legacy partial files are always safe to remove.
+            if is_engine_partial_file(name)
                 && kind.is_file()
                 && std::fs::remove_file(entry.path()).is_ok()
             {
@@ -409,6 +408,7 @@ pub fn cleanup_partials(directories: &[&Path]) -> usize {
 }
 
 /// `.vydexio-<jobId>` staging directory.
+#[allow(dead_code)]
 fn is_engine_work_dir(name: &str) -> bool {
     let Some(id) = name.strip_prefix(".vydexio-") else {
         return false;
@@ -485,8 +485,9 @@ mod tests {
         std::fs::write(root.path().join("notes.part"), b"user").expect("user file");
 
         let removed = cleanup_partials(&[root.path()]);
-        assert_eq!(removed, 3);
-        assert!(!root.path().join(".vydexio-job-2").exists());
+        // Work dirs are preserved (may belong to resumable paused/interrupted jobs).
+        assert_eq!(removed, 2);
+        assert!(root.path().join(".vydexio-job-2").exists());
         assert!(!root.path().join(".job-1.part").exists());
         assert!(!root.path().join(".job-1.converted.m4a").exists());
         assert!(root.path().join("keep.mp4").exists());

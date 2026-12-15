@@ -122,6 +122,18 @@ pub fn get_download(connection: &Connection, id: &str) -> Result<Option<Download
     }
 }
 
+pub fn get_download_output_name(
+    connection: &Connection,
+    id: &str,
+) -> Result<Option<String>, AppError> {
+    let mut statement = connection.prepare("SELECT output_name FROM downloads WHERE id = ?1")?;
+    let mut rows = statement.query([id])?;
+    match rows.next()? {
+        Some(row) => Ok(Some(row.get(0)?)),
+        None => Ok(None),
+    }
+}
+
 fn bounded(value: u64) -> i64 {
     value.min(i64::MAX as u64) as i64
 }
@@ -252,9 +264,158 @@ pub fn set_download_status(
     get_download(connection, id)
 }
 
+#[allow(dead_code)]
 pub fn delete_download(connection: &Connection, id: &str) -> Result<(), AppError> {
     connection.execute("DELETE FROM downloads WHERE id = ?1", [id])?;
     Ok(())
+}
+
+/// Marks an active job as pausing. Returns the updated row when the transition is valid.
+pub fn mark_download_pausing(
+    connection: &Connection,
+    id: &str,
+) -> Result<Option<DownloadJob>, AppError> {
+    let now = now_ms();
+    connection.execute(
+        "UPDATE downloads
+            SET status = 'pausing',
+                speed_bps = NULL,
+                eta_sec = NULL,
+                updated_at = ?2
+          WHERE id = ?1 AND status = 'active'",
+        rusqlite::params![id, now],
+    )?;
+    get_download(connection, id)
+}
+
+/// Marks a job paused. Waiting jobs can be paused directly (no engine process).
+pub fn mark_download_paused(
+    connection: &Connection,
+    id: &str,
+    resumable: bool,
+) -> Result<Option<DownloadJob>, AppError> {
+    let now = now_ms();
+    connection.execute(
+        "UPDATE downloads
+            SET status = 'paused',
+                is_resumable = ?2,
+                speed_bps = NULL,
+                eta_sec = NULL,
+                updated_at = ?3
+          WHERE id = ?1 AND status IN ('active', 'pausing', 'waiting', 'paused')",
+        rusqlite::params![id, if resumable { 1 } else { 0 }, now],
+    )?;
+    get_download(connection, id)
+}
+
+/// Resets a terminal/interrupted/paused row for retry or resume. When `restart`
+/// is true the partial progress is discarded and the attempt increments.
+pub fn reset_download_for_retry(
+    connection: &Connection,
+    id: &str,
+    restart: bool,
+) -> Result<Option<DownloadJob>, AppError> {
+    let now = now_ms();
+    if restart {
+        connection.execute(
+            "UPDATE downloads
+                SET status = 'waiting',
+                    progress = 0.0,
+                    speed_bps = NULL,
+                    eta_sec = NULL,
+                    error_code = NULL,
+                    error_message = NULL,
+                    attempt = attempt + 1,
+                    updated_at = ?2,
+                    completed_at = NULL
+              WHERE id = ?1
+                AND status IN ('failed', 'canceled', 'interrupted', 'paused', 'completed')",
+            rusqlite::params![id, now],
+        )?;
+    } else {
+        connection.execute(
+            "UPDATE downloads
+                SET status = 'waiting',
+                    speed_bps = NULL,
+                    eta_sec = NULL,
+                    error_code = NULL,
+                    error_message = NULL,
+                    updated_at = ?2,
+                    completed_at = NULL
+              WHERE id = ?1
+                AND status IN ('paused', 'interrupted', 'failed')",
+            rusqlite::params![id, now],
+        )?;
+    }
+    get_download(connection, id)
+}
+
+/// Removes terminal rows. Returns the number of removed rows.
+pub fn clear_queue(connection: &Connection, scope: &str) -> Result<u64, AppError> {
+    let sql = match scope {
+        "completed" => "DELETE FROM downloads WHERE status = 'completed'",
+        "all_terminal" => {
+            "DELETE FROM downloads WHERE status IN ('completed', 'failed', 'canceled', 'interrupted')"
+        }
+        _ => {
+            return Err(AppError::internal("Unknown clear scope."));
+        }
+    };
+    let removed = connection.execute(sql, [])?;
+    Ok(removed as u64)
+}
+
+/// On startup any active/pausing/converting row is orphaned (the engine is gone).
+pub fn reconcile_interrupted(connection: &Connection) -> Result<Vec<DownloadJob>, AppError> {
+    let now = now_ms();
+    connection.execute(
+        "UPDATE downloads
+            SET status = 'interrupted',
+                speed_bps = NULL,
+                eta_sec = NULL,
+                updated_at = ?1
+          WHERE status IN ('active', 'pausing', 'converting', 'canceling')",
+        rusqlite::params![now],
+    )?;
+    // Return interrupted rows for callers that want to emit events.
+    let sql = format!(
+        "SELECT {DOWNLOAD_COLUMNS} FROM downloads WHERE status = 'interrupted' ORDER BY created_at DESC, id DESC"
+    );
+    let mut statement = connection.prepare(&sql)?;
+    let rows = statement.query_map([], row_to_download)?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+pub fn count_active_downloads(connection: &Connection) -> Result<u64, AppError> {
+    let count: i64 = connection.query_row(
+        "SELECT COUNT(*) FROM downloads WHERE status IN ('active', 'pausing', 'converting')",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(count.max(0) as u64)
+}
+
+pub fn list_waiting_downloads(
+    connection: &Connection,
+    limit: u64,
+) -> Result<Vec<DownloadJob>, AppError> {
+    let sql = format!(
+        "SELECT {DOWNLOAD_COLUMNS} FROM downloads WHERE status = 'waiting' ORDER BY created_at ASC, id ASC LIMIT ?1"
+    );
+    let mut statement = connection.prepare(&sql)?;
+    let rows = statement.query_map([limit as i64], row_to_download)?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+pub fn queue_counts(connection: &Connection) -> Result<(u64, u64), AppError> {
+    let row: (i64, i64) = connection.query_row(
+        "SELECT
+            (SELECT COUNT(*) FROM downloads WHERE status IN ('active','pausing','converting')),
+            (SELECT COUNT(*) FROM downloads WHERE status = 'waiting')",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok((row.0.max(0) as u64, row.1.max(0) as u64))
 }
 
 /// Wire string for an `ErrorCode`, mirroring the serde rename table.
@@ -837,5 +998,89 @@ mod tests {
         delete_download(&connection, "d1").expect("delete");
         assert!(list_queue(&connection).expect("queue").is_empty());
         assert!(get_download(&connection, "d1").expect("lookup").is_none());
+    }
+
+    #[test]
+    fn reconcile_marks_active_rows_interrupted() {
+        let connection = migrated();
+        insert_download(&connection, &sample_job("d1"), "A.mp4").expect("insert");
+        mark_download_active(&connection, "d1").expect("active");
+        let mut paused = sample_job("d2");
+        paused.id = "d2".into();
+        paused.status = "pausing".into();
+        insert_download(&connection, &paused, "B.mp4").expect("insert");
+        connection
+            .execute("UPDATE downloads SET status='pausing' WHERE id='d2'", [])
+            .unwrap();
+
+        let interrupted = reconcile_interrupted(&connection).expect("reconcile");
+        assert_eq!(interrupted.len(), 2);
+        assert!(interrupted.iter().all(|j| j.status == "interrupted"));
+
+        let d1 = get_download(&connection, "d1").unwrap().unwrap();
+        assert_eq!(d1.status, "interrupted");
+    }
+
+    #[test]
+    fn clear_queue_removes_only_requested_scope() {
+        let connection = migrated();
+        let mut a = sample_job("a");
+        a.status = "completed".into();
+        a.progress = 1.0;
+        let mut b = sample_job("b");
+        b.id = "b".into();
+        b.status = "failed".into();
+        let mut c = sample_job("c");
+        c.id = "c".into();
+        c.status = "waiting".into();
+        insert_download(&connection, &a, "a.mp4").unwrap();
+        insert_download(&connection, &b, "b.mp4").unwrap();
+        insert_download(&connection, &c, "c.mp4").unwrap();
+        connection
+            .execute("UPDATE downloads SET status='completed' WHERE id='a'", [])
+            .unwrap();
+        connection
+            .execute("UPDATE downloads SET status='failed' WHERE id='b'", [])
+            .unwrap();
+
+        let removed = clear_queue(&connection, "completed").expect("clear");
+        assert_eq!(removed, 1);
+        let remaining = list_queue(&connection).unwrap();
+        assert_eq!(remaining.len(), 2);
+        assert!(remaining.iter().all(|j| j.id != "a"));
+    }
+
+    #[test]
+    fn reset_for_retry_increments_attempt_and_requeues() {
+        let connection = migrated();
+        let mut job = sample_job("d1");
+        job.status = "failed".into();
+        insert_download(&connection, &job, "A.mp4").unwrap();
+        connection.execute("UPDATE downloads SET status='failed', attempt=2, error_code='E_NETWORK', error_message='boom' WHERE id='d1'", []).unwrap();
+
+        let row = reset_download_for_retry(&connection, "d1", true)
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.status, "waiting");
+        assert_eq!(row.attempt, 3);
+        assert_eq!(row.error_code, None);
+        assert_eq!(row.progress, 0.0);
+    }
+
+    #[test]
+    fn paused_waiting_job_can_be_resumed_without_restart() {
+        let connection = migrated();
+        insert_download(&connection, &sample_job("d1"), "A.mp4").unwrap();
+        let paused = mark_download_paused(&connection, "d1", true)
+            .unwrap()
+            .unwrap();
+        assert_eq!(paused.status, "paused");
+        assert!(paused.is_resumable);
+
+        let resumed = reset_download_for_retry(&connection, "d1", false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(resumed.status, "waiting");
+        assert_eq!(resumed.attempt, 1);
     }
 }

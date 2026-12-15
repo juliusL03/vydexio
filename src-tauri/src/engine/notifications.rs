@@ -11,9 +11,11 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::db;
+use crate::engine::DownloadParams;
 use crate::error::{AppError, ErrorCode};
 use crate::settings;
 use crate::state::AppState;
+use crate::url_policy;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -168,6 +170,8 @@ fn handle_completed(app: &AppHandle, params: &Value) {
             "sizeBytes": size,
         }),
     );
+    emit_queue_changed(app);
+    schedule_next(app);
 }
 
 fn handle_failed(app: &AppHandle, params: &Value) {
@@ -204,6 +208,10 @@ fn handle_state(app: &AppHandle, params: &Value) {
     if let Some(job) = job {
         let _ = app.emit("download:updated", &job);
     }
+    emit_queue_changed(app);
+    if status == "canceled" || status == "interrupted" || status == "paused" {
+        schedule_next(app);
+    }
 }
 
 fn fail_job(app: &AppHandle, job_id: &str, code: ErrorCode, message: &str, retryable: bool) {
@@ -225,6 +233,128 @@ fn fail_job(app: &AppHandle, job_id: &str, code: ErrorCode, message: &str, retry
     }
     let error = AppError::new(code, message).retryable(retryable);
     let _ = app.emit("download:failed", json!({ "id": job_id, "error": error }));
+    emit_queue_changed(app);
+    schedule_next(app);
+}
+
+fn emit_queue_changed(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let counts = state.db.lock().ok().and_then(|c| db::queue_counts(&c).ok());
+    if let Some((active, waiting)) = counts {
+        let _ = app.emit(
+            "queue:changed",
+            json!({"active": active, "waiting": waiting}),
+        );
+    }
+}
+
+fn schedule_next(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let settings = match settings::load(app) {
+        Ok(s) => s,
+        Err(_) => return,
+    };
+    let limit = settings.concurrency as u64;
+    let (active, waiting_count) = {
+        let Ok(connection) = state.db.lock() else {
+            return;
+        };
+        match db::queue_counts(&connection) {
+            Ok(v) => v,
+            Err(_) => return,
+        }
+    };
+    if waiting_count == 0 || active >= limit {
+        return;
+    }
+    let slots = limit.saturating_sub(active);
+    let waiting = {
+        let Ok(connection) = state.db.lock() else {
+            return;
+        };
+        match db::list_waiting_downloads(&connection, slots) {
+            Ok(v) => v,
+            Err(_) => return,
+        }
+    };
+    let output_dir = PathBuf::from(&settings.download_folder);
+    let temp_dir = state.cache_dir.join("tmp");
+    let _ = std::fs::create_dir_all(&output_dir);
+    let _ = std::fs::create_dir_all(&temp_dir);
+    for job in waiting {
+        let output_name = {
+            let Ok(connection) = state.db.lock() else {
+                return;
+            };
+            db::get_download_output_name(&connection, &job.id)
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| {
+                    format!(
+                        "{}.{}",
+                        job.title,
+                        job.container.clone().unwrap_or_else(|| "mp4".into())
+                    )
+                })
+        };
+        let url = match url_policy::validate(&job.source_url) {
+            Ok(u) => u,
+            Err(_) => continue,
+        };
+        if let Err(_) = url_policy::assert_public_resolution(&url) {
+            continue;
+        }
+        // Claim before start to avoid double-start.
+        {
+            let Ok(connection) = state.db.lock() else {
+                continue;
+            };
+            let _ = db::mark_download_active(&connection, &job.id);
+        }
+        let resume = job.is_resumable && job.progress > 0.0 && job.error_code.is_none();
+        if let Err(error) = state.engine.start_download(&DownloadParams {
+            job_id: &job.id,
+            url: url.as_str(),
+            output_dir: output_dir.to_string_lossy().to_string(),
+            temp_dir: temp_dir.to_string_lossy().to_string(),
+            output_name: &output_name,
+            format_id: job.format_id.as_deref(),
+            convert_to: None,
+            resume,
+            media_kind: job.media_kind.as_str(),
+        }) {
+            {
+                let Ok(connection) = state.db.lock() else {
+                    continue;
+                };
+                let _ = db::fail_download(
+                    &connection,
+                    &job.id,
+                    error.code,
+                    &error.message,
+                    error.retryable,
+                );
+            };
+            let _ = app.emit("download:failed", json!({"id": job.id, "error": error}));
+            continue;
+        }
+        let updated = {
+            let Ok(connection) = state.db.lock() else {
+                continue;
+            };
+            db::mark_download_active(&connection, &job.id)
+                .ok()
+                .flatten()
+        };
+        if let Some(job) = updated {
+            let _ = app.emit("download:updated", &job);
+        }
+    }
+    emit_queue_changed(app);
 }
 
 fn is_inside_download_folder(app: &AppHandle, path: &Path) -> bool {

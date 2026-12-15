@@ -2,8 +2,8 @@
 
 > Update at the end of every milestone. Keep it short and current.
 
-**Last updated:** 2026-12-14
-**Phase:** **Sprint 8 complete** (Python engine v1, M5) · Sprint 9 next
+**Last updated:** 2026-12-15
+**Phase:** **Sprint 9 code complete** (Download Queue, M6) · desktop manual QA pending · Sprint 10 next
 
 ## Figma access
 
@@ -92,6 +92,19 @@ order, `process.rs` spawn + 5 s handshake + reader thread + restart + orphan swe
 answers; filenames and paths are sanitized on both sides. PyInstaller one-folder builds (`engine/build/`) are staged
 by `scripts/build-engine.sh` into `src-tauri/engine-dist/` and bundled as the `engine` resource (ADR-014). CI now runs
 the Python suite on macOS **and** Windows and builds the Windows sidecar before the NSIS installer (ADR-012).
+
+**Milestone 6 — Sprint 9 code complete (2026-12-15).** The Download Queue screen is implemented with real job control.
+Rust owns the queue lifecycle: FIFO scheduling with a concurrency limit (1–4, from settings), pause/resume/cancel/retry/
+clear commands, startup reconciliation (`active`/`pausing`/`converting`/`canceling` → `interrupted`), and event
+emission (`download:progress/updated/completed/failed`, `queue:changed`). The Python engine gained `pause` (stop the
+yt-dlp process but keep the `.vydexio-<jobId>` staging dir and report resumable state); resume is a new download
+request with `resume: true` when progress is resumable, otherwise a restart (progress/attempt reset). Startup partial
+cleanup preserves `.vydexio-*` work dirs so paused/interrupted jobs can resume. The queue UI (`3:2434`) renders
+filters/counts, live rows, per-row actions/menu, cancel confirmation, bulk pause/start/clear, empty state, and
+keyboard shortcuts; it patches TanStack Query cache from Tauri events with local progress coalescing. Gates pass
+(typecheck/lint/test/build, cargo fmt/clippy/test, pytest). **Manual desktop QA still pending:** real engine
+pause/resume/cancel/retry flow, restart-mid-download recovery, event-storm (10 jobs) final-state integrity, and
+non-resumable server showing “Restart” (not “Resume”).
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
@@ -296,12 +309,18 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 - Sprint 8 deviation: downloads stage in a hidden `.vydexio-<jobId>` directory instead of a `<jobId>.part` file because
   yt-dlp strips a trailing `.part` from its output template; `mediaKind` is advisory on the `download` wire schema;
   `engine/**` is excluded from ESLint (the Python venv ships a JS file).
+- Sprint 9 deviations: empty queue uses shared `EmptyState` (no Figma frame) with CTA to New Download; queue row removal
+  uses a per-row "Remove from queue" action for terminal rows plus `clear_queue` (contract `delete` scope not exposed as a
+  separate bulk command); "Copy source link" / "Delete file" row-menu actions are not wired (no copy/delete command yet);
+  progress events are coalesced in the renderer (200ms) and queue reconciliation is event-driven + invalidate on change.
+  Manual desktop QA for restart-mid-download, 10-job event-storm final-state integrity, and non-resumable-server "Restart"
+  labeling is still pending.
 
 ## Design gaps that must be resolved before affected milestones
 
 | Gap | Blocks |
 |---|---|
-| Empty queue state | M6 |
+| ~~Empty queue state~~ (resolved by `EmptyState` deviation, Sprint 9) | M6 |
 | Engine unavailable / offline / disk-full / duplicate states | M4–M6 (Overview engine branch implemented as a documented deviation) |
 | Missing-file library state | M7 |
 | Light theme variables (or drop the toggle) | M1–M2 |
@@ -310,11 +329,12 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Sprint 9 — Queue (M6).** Job state machine + transition guards, 1–4 semaphore with FIFO ordering, pause/resume
-   (honest `isResumable`), cancel/retry, event coalescing into TanStack Query, persisted queue and startup
-   reconciliation. The engine already emits `job.progress`/`job.completed`/`job.failed`/`job.state`, and
-   `cancel_download` is registered but not yet wired into the UI.
-2. Run a human/image-capable pixel pass on `3:1348`, `3:3467`, `3:4154`, `3:3640`–`3:4025` and the Overview frames,
+1. **Sprint 9 manual QA (M6 closeout).** On a real desktop run, verify pause/resume/cancel/retry, restart-mid-download
+   recovery (kill app during active download), event-storm (10 jobs) with no lost final state, and a non-resumable source
+   showing “Restart” (not “Resume”). Record results in `docs/pages/03-download-queue/ACCEPTANCE_CRITERIA.md`.
+2. **Sprint 10 — Conversion & post-processing (M8).** FFmpeg audio conversion pipeline (m4a/mp3/opus/flac), temp-workspace
+   cleanup policy, keep-failed-conversion-source behavior, and conversion progress/state in queue.
+3. Run a human/image-capable pixel pass on `3:1348`, `3:3467`, `3:4154`, `3:3640`–`3:4025`, Overview, and Queue frames,
    then record the result in the page-spec verification logs (Blockers #1).
-3. Manual resize + keyboard pass at 1280×800 and 1024×768 for Overview and New Download (Blockers #6/#8).
-4. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~14 GiB free.
+4. Manual resize + keyboard pass at 1280×800 and 1024×768 for Overview, New Download, and Queue (Blockers #6/#8).
+5. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~14 GiB free.
