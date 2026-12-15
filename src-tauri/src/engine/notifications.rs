@@ -305,7 +305,7 @@ fn schedule_next(app: &AppHandle) {
             Ok(u) => u,
             Err(_) => continue,
         };
-        if let Err(_) = url_policy::assert_public_resolution(&url) {
+        if url_policy::assert_public_resolution(&url).is_err() {
             continue;
         }
         // Claim before start to avoid double-start.

@@ -57,21 +57,31 @@ export function DownloadQueuePage() {
   const jobs = useMemo(() => sortQueue(query.data ?? []), [query.data]);
   const visible = useMemo(() => filterQueue(jobs, filter), [jobs, filter]);
 
-  const activeCount = jobs.filter((j) => j.status === "active" || j.status === "converting" || j.status === "pausing").length;
+  const activeCount = jobs.filter(
+    (j) => j.status === "active" || j.status === "converting" || j.status === "pausing",
+  ).length;
   const waitingCount = jobs.filter((j) => j.status === "waiting").length;
-  const pausedCount = jobs.filter((j) => j.status === "paused" || j.status === "interrupted").length;
+  const pausedCount = jobs.filter(
+    (j) => j.status === "paused" || j.status === "interrupted",
+  ).length;
   const completedCount = jobs.filter((j) => j.status === "completed").length;
   const failedCount = jobs.filter((j) => j.status === "failed" || j.status === "canceled").length;
 
-  const patchJob = useCallback((id: string, patch: Partial<DownloadJob>) => {
-    queryClient.setQueryData<DownloadJob[]>(QUEUE_KEY, (old = []) =>
-      old.map((job) => (job.id === id ? { ...job, ...patch } : job)),
-    );
-  }, [queryClient]);
+  const patchJob = useCallback(
+    (id: string, patch: Partial<DownloadJob>) => {
+      queryClient.setQueryData<DownloadJob[]>(QUEUE_KEY, (old = []) =>
+        old.map((job) => (job.id === id ? { ...job, ...patch } : job)),
+      );
+    },
+    [queryClient],
+  );
 
-  const putJob = useCallback((job: DownloadJob) => {
-    queryClient.setQueryData<DownloadJob[]>(QUEUE_KEY, (old = []) => upsertJob(old, job));
-  }, [queryClient]);
+  const putJob = useCallback(
+    (job: DownloadJob) => {
+      queryClient.setQueryData<DownloadJob[]>(QUEUE_KEY, (old = []) => upsertJob(old, job));
+    },
+    [queryClient],
+  );
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -111,7 +121,11 @@ export function DownloadQueuePage() {
         void queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
       });
       if (disposed) {
-        u1(); u2(); u3(); u4(); u5();
+        u1();
+        u2();
+        u3();
+        u4();
+        u5();
         return;
       }
       unsubs.push(u1, u2, u3, u4, u5);
@@ -123,34 +137,79 @@ export function DownloadQueuePage() {
     };
   }, [patchJob, putJob, queryClient]);
 
-  const runAction = useCallback(async (command: string, args: Record<string, unknown>, success?: string) => {
-    try {
-      const result = await invokeCommand<DownloadJob | { removed: number } | { ok: true }>(command, args);
-      if (result && typeof result === "object" && "id" in result) {
-        putJob(result);
-      } else {
-        void queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
+  const runAction = useCallback(
+    async (command: string, args: Record<string, unknown>, success?: string) => {
+      try {
+        const result = await invokeCommand<DownloadJob | { removed: number } | { ok: true }>(
+          command,
+          args,
+        );
+        if (result && typeof result === "object" && "id" in result) {
+          putJob(result);
+        } else {
+          void queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
+        }
+        if (success) toast({ title: success, tone: "info" });
+      } catch (error) {
+        const appError = normalizeError(error);
+        toast({ title: appError.message, tone: "danger" });
       }
-      if (success) toast({ title: success, tone: "info" });
-    } catch (error) {
-      const appError = normalizeError(error);
-      toast({ title: appError.message, tone: "danger" });
-    }
-  }, [putJob, queryClient, toast]);
+    },
+    [putJob, queryClient, toast],
+  );
 
-  const onPause = useCallback((job: DownloadJob) => { void runAction("pause_download", { id: job.id }); }, [runAction]);
-  const onResume = useCallback((job: DownloadJob) => { void runAction("resume_download", { id: job.id }); }, [runAction]);
-  const onRetry = useCallback((job: DownloadJob) => { void runAction("retry_download", { id: job.id }); }, [runAction]);
-  const onCancelConfirmed = useCallback((job: DownloadJob) => { void runAction("cancel_download", { id: job.id }); }, [runAction]);
-  const onRemove = useCallback((job: DownloadJob) => { void runAction("remove_download", { id: job.id }); }, [runAction]);
-  const onOpen = useCallback(async (job: DownloadJob) => {
-    if (!job.filePath) return;
-    try { await invokeCommand("open_file", { path: job.filePath }); } catch (e) { toast({ title: normalizeError(e).message, tone: "danger" }); }
-  }, [toast]);
-  const onReveal = useCallback(async (job: DownloadJob) => {
-    if (!job.filePath) return;
-    try { await invokeCommand("reveal_in_folder", { path: job.filePath }); } catch (e) { toast({ title: normalizeError(e).message, tone: "danger" }); }
-  }, [toast]);
+  const onPause = useCallback(
+    (job: DownloadJob) => {
+      void runAction("pause_download", { id: job.id });
+    },
+    [runAction],
+  );
+  const onResume = useCallback(
+    (job: DownloadJob) => {
+      void runAction("resume_download", { id: job.id });
+    },
+    [runAction],
+  );
+  const onRetry = useCallback(
+    (job: DownloadJob) => {
+      void runAction("retry_download", { id: job.id });
+    },
+    [runAction],
+  );
+  const onCancelConfirmed = useCallback(
+    (job: DownloadJob) => {
+      void runAction("cancel_download", { id: job.id });
+    },
+    [runAction],
+  );
+  const onRemove = useCallback(
+    (job: DownloadJob) => {
+      void runAction("remove_download", { id: job.id });
+    },
+    [runAction],
+  );
+  const onOpen = useCallback(
+    async (job: DownloadJob) => {
+      if (!job.filePath) return;
+      try {
+        await invokeCommand("open_file", { path: job.filePath });
+      } catch (e) {
+        toast({ title: normalizeError(e).message, tone: "danger" });
+      }
+    },
+    [toast],
+  );
+  const onReveal = useCallback(
+    async (job: DownloadJob) => {
+      if (!job.filePath) return;
+      try {
+        await invokeCommand("reveal_in_folder", { path: job.filePath });
+      } catch (e) {
+        toast({ title: normalizeError(e).message, tone: "danger" });
+      }
+    },
+    [toast],
+  );
 
   const pauseAll = useCallback(async () => {
     for (const job of jobs.filter((j) => canPause(j))) {
@@ -166,7 +225,13 @@ export function DownloadQueuePage() {
     try {
       const res = await invokeCommand<{ removed: number }>("clear_queue", { scope: "completed" });
       await queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
-      toast({ title: res.removed === 1 ? "1 completed download cleared." : `${res.removed} completed downloads cleared.`, tone: "success" });
+      toast({
+        title:
+          res.removed === 1
+            ? "1 completed download cleared."
+            : `${res.removed} completed downloads cleared.`,
+        tone: "success",
+      });
     } catch (e) {
       toast({ title: normalizeError(e).message, tone: "danger" });
     }
@@ -187,13 +252,18 @@ export function DownloadQueuePage() {
       if (!selectedId) return;
       const job = jobs.find((j) => j.id === selectedId);
       if (!job) return;
-      if (e.key === " " ) {
+      if (e.key === " ") {
         e.preventDefault();
         if (canPause(job)) void runAction("pause_download", { id: job.id });
         else if (canResume(job)) void runAction("resume_download", { id: job.id });
       }
       if (e.key === "Delete" || e.key === "Backspace") {
-        if (job.status !== "completed" && job.status !== "failed" && job.status !== "canceled" && job.status !== "interrupted") {
+        if (
+          job.status !== "completed" &&
+          job.status !== "failed" &&
+          job.status !== "canceled" &&
+          job.status !== "interrupted"
+        ) {
           e.preventDefault();
           setConfirmJob(job);
         }
@@ -202,11 +272,14 @@ export function DownloadQueuePage() {
         e.preventDefault();
         const list = visible;
         const idx = list.findIndex((j) => j.id === selectedId);
-        const next = e.key === "ArrowDown" ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
+        const next =
+          e.key === "ArrowDown" ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
         const nextJob = list[next];
         if (nextJob) {
           setSelectedId(nextJob.id);
-          const el = document.querySelector<HTMLElement>(`[data-job-id="${CSS.escape(nextJob.id)}"]`);
+          const el = document.querySelector<HTMLElement>(
+            `[data-job-id="${CSS.escape(nextJob.id)}"]`,
+          );
           el?.focus();
         }
       }
@@ -222,16 +295,40 @@ export function DownloadQueuePage() {
       <div className="flex items-start justify-between gap-6">
         <div className="flex flex-col gap-2">
           <h1 className="text-[28px] font-semibold leading-8 text-text">Download Queue</h1>
-          <p className="text-[14px] text-text-secondary">Keep downloads organized with clear progress and quick actions.</p>
+          <p className="text-[14px] text-text-secondary">
+            Keep downloads organized with clear progress and quick actions.
+          </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button disabled={pausedCount === 0 && waitingCount === 0} onClick={() => { void resumeAll(); }} variant="secondary">
-            <span className="inline-flex items-center gap-2"><Icon name="play" size={18} /> Start all</span>
+          <Button
+            disabled={pausedCount === 0 && waitingCount === 0}
+            onClick={() => {
+              void resumeAll();
+            }}
+            variant="secondary"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Icon name="play" size={18} /> Start all
+            </span>
           </Button>
-          <Button disabled={activeCount === 0} onClick={() => { void pauseAll(); }} variant="secondary">
-            <span className="inline-flex items-center gap-2"><Icon name="pause" size={18} /> Pause all</span>
+          <Button
+            disabled={activeCount === 0}
+            onClick={() => {
+              void pauseAll();
+            }}
+            variant="secondary"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Icon name="pause" size={18} /> Pause all
+            </span>
           </Button>
-          <Button disabled={completedCount === 0} onClick={() => { void clearCompleted(); }} variant="secondary">
+          <Button
+            disabled={completedCount === 0}
+            onClick={() => {
+              void clearCompleted();
+            }}
+            variant="secondary"
+          >
             {completedCount > 0 ? `Clear completed (${completedCount})` : "Clear completed"}
           </Button>
         </div>
@@ -240,12 +337,18 @@ export function DownloadQueuePage() {
       <div className="mt-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           {QUEUE_FILTERS.map((item) => {
-            const count = item.id === "all" ? jobs.length
-              : item.id === "active" ? activeCount
-              : item.id === "waiting" ? waitingCount
-              : item.id === "paused" ? pausedCount
-              : item.id === "completed" ? completedCount
-              : failedCount;
+            const count =
+              item.id === "all"
+                ? jobs.length
+                : item.id === "active"
+                  ? activeCount
+                  : item.id === "waiting"
+                    ? waitingCount
+                    : item.id === "paused"
+                      ? pausedCount
+                      : item.id === "completed"
+                        ? completedCount
+                        : failedCount;
             const selected = filter === item.id;
             return (
               <button
@@ -253,13 +356,17 @@ export function DownloadQueuePage() {
                 aria-pressed={selected}
                 className={[
                   "inline-flex items-center gap-2 rounded-md px-3 py-2 text-[12px] font-medium",
-                  selected ? "bg-selection text-text" : "bg-transparent text-text-secondary hover:bg-elevated hover:text-text",
+                  selected
+                    ? "bg-selection text-text"
+                    : "bg-transparent text-text-secondary hover:bg-elevated hover:text-text",
                 ].join(" ")}
                 onClick={() => setFilter(item.id)}
                 type="button"
               >
                 <span>{item.label}</span>
-                <span className={selected ? "text-text-secondary" : "text-text-secondary"}>{count}</span>
+                <span className={selected ? "text-text-secondary" : "text-text-secondary"}>
+                  {count}
+                </span>
               </button>
             );
           })}
@@ -267,14 +374,31 @@ export function DownloadQueuePage() {
         <p className="text-[12px] text-text-secondary">{summary}</p>
       </div>
 
-      <div className="mt-6 flex min-h-0 flex-1 flex-col gap-3 overflow-auto" role="table" aria-label="Download queue">
+      <div
+        className="mt-6 flex min-h-0 flex-1 flex-col gap-3 overflow-auto"
+        role="table"
+        aria-label="Download queue"
+      >
         {query.isLoading ? (
-          <div className="rounded-lg border border-border bg-surface p-6 text-[13px] text-text-secondary">Loading queue…</div>
+          <div className="rounded-lg border border-border bg-surface p-6 text-[13px] text-text-secondary">
+            Loading queue…
+          </div>
         ) : visible.length === 0 ? (
           <EmptyState
-            description={jobs.length === 0 ? "Downloads you start will appear here with live progress and controls." : "No downloads match this filter."}
+            description={
+              jobs.length === 0
+                ? "Downloads you start will appear here with live progress and controls."
+                : "No downloads match this filter."
+            }
             icon="download"
-            {...(jobs.length === 0 ? { actionLabel: "New download", onAction: () => { void navigate("/new-download"); } } : {})}
+            {...(jobs.length === 0
+              ? {
+                  actionLabel: "New download",
+                  onAction: () => {
+                    void navigate("/new-download");
+                  },
+                }
+              : {})}
             title={jobs.length === 0 ? "Nothing in the queue" : "No matching downloads"}
             variant={jobs.length === 0 ? "default" : "inline"}
           />
@@ -284,12 +408,16 @@ export function DownloadQueuePage() {
               key={job.id}
               job={job}
               onCancel={(j) => setConfirmJob(j)}
-              onOpen={(j) => { void onOpen(j); }}
+              onOpen={(j) => {
+                void onOpen(j);
+              }}
               onPause={onPause}
               onRemove={onRemove}
               onResume={onResume}
               onRetry={onRetry}
-              onReveal={(j) => { void onReveal(j); }}
+              onReveal={(j) => {
+                void onReveal(j);
+              }}
               onSelect={() => setSelectedId(job.id)}
               selected={selectedId === job.id}
             />

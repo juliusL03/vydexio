@@ -34,7 +34,10 @@ export function sortQueue(jobs: DownloadJob[]): DownloadJob[] {
 
 export function filterQueue(jobs: DownloadJob[], filter: QueueFilter): DownloadJob[] {
   if (filter === "all") return jobs;
-  if (filter === "active") return jobs.filter((j) => j.status === "active" || j.status === "converting" || j.status === "pausing");
+  if (filter === "active")
+    return jobs.filter(
+      (j) => j.status === "active" || j.status === "converting" || j.status === "pausing",
+    );
   return jobs.filter((j) => j.status === filter);
 }
 
@@ -43,7 +46,12 @@ export function countByFilter(jobs: DownloadJob[], filter: QueueFilter): number 
 }
 
 export function isTerminal(status: DownloadStatus): boolean {
-  return status === "completed" || status === "failed" || status === "canceled" || status === "interrupted";
+  return (
+    status === "completed" ||
+    status === "failed" ||
+    status === "canceled" ||
+    status === "interrupted"
+  );
 }
 
 export function canPause(job: DownloadJob): boolean {
@@ -108,7 +116,9 @@ export function statusLabel(status: DownloadStatus): string {
   }
 }
 
-export function badgeStatus(status: DownloadStatus): "downloading" | "completed" | "paused" | "failed" | "waiting" | "coming-soon" {
+export function badgeStatus(
+  status: DownloadStatus,
+): "downloading" | "completed" | "paused" | "failed" | "waiting" | "coming-soon" {
   switch (status) {
     case "active":
     case "converting":
@@ -131,7 +141,13 @@ export function badgeStatus(status: DownloadStatus): "downloading" | "completed"
 
 export function progressState(status: DownloadStatus): "active" | "paused" | "completed" {
   if (status === "completed") return "completed";
-  if (status === "paused" || status === "interrupted" || status === "failed" || status === "canceled") return "paused";
+  if (
+    status === "paused" ||
+    status === "interrupted" ||
+    status === "failed" ||
+    status === "canceled"
+  )
+    return "paused";
   return "active";
 }
 

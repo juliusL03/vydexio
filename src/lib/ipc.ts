@@ -96,7 +96,9 @@ function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
     case "cancel_download":
       return fixtureCancelDownload(String((args as { id?: string })?.id ?? "")) as T;
     case "clear_queue":
-      return fixtureClearQueue(((args as { scope?: "completed" | "all_terminal" })?.scope ?? "completed")) as T;
+      return fixtureClearQueue(
+        (args as { scope?: "completed" | "all_terminal" })?.scope ?? "completed",
+      ) as T;
     case "remove_download":
       return fixtureRemoveDownload(String((args as { id?: string })?.id ?? "")) as T;
     case "list_queue":

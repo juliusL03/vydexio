@@ -101,7 +101,9 @@ export function QueueRow({
           <p className="mt-1 truncate text-[11px] text-warning">Interrupted — app closed</p>
         ) : null}
         {job.status === "paused" && !job.isResumable ? (
-          <p className="mt-1 truncate text-[11px] text-warning">Source does not support resume — will restart.</p>
+          <p className="mt-1 truncate text-[11px] text-warning">
+            Source does not support resume — will restart.
+          </p>
         ) : null}
       </div>
 
@@ -117,7 +119,9 @@ export function QueueRow({
               />
             ) : (
               <div className="h-1 w-full rounded-md bg-border" aria-hidden="true">
-                {job.status === "completed" ? <div className="h-1 w-full rounded-md bg-success" /> : null}
+                {job.status === "completed" ? (
+                  <div className="h-1 w-full rounded-md bg-success" />
+                ) : null}
               </div>
             )}
           </div>
@@ -148,7 +152,13 @@ export function QueueRow({
             e.stopPropagation();
             handlePrimary();
           }}
-          variant={job.status === "completed" ? "secondary" : job.status === "failed" || job.status === "canceled" ? "secondary" : "secondary"}
+          variant={
+            job.status === "completed"
+              ? "secondary"
+              : job.status === "failed" || job.status === "canceled"
+                ? "secondary"
+                : "secondary"
+          }
         >
           {action}
         </Button>
@@ -166,13 +176,33 @@ export function QueueRow({
           }
         >
           {canPause(job) ? <MenuItem onSelect={() => onPause(job)}>Pause</MenuItem> : null}
-          {canResume(job) ? <MenuItem onSelect={() => onResume(job)}>{job.isResumable ? "Resume" : "Restart"}</MenuItem> : null}
-          {canCancel(job) ? <MenuItem onSelect={() => onCancel(job)} tone="danger">Cancel download</MenuItem> : null}
+          {canResume(job) ? (
+            <MenuItem onSelect={() => onResume(job)}>
+              {job.isResumable ? "Resume" : "Restart"}
+            </MenuItem>
+          ) : null}
+          {canCancel(job) ? (
+            <MenuItem onSelect={() => onCancel(job)} tone="danger">
+              Cancel download
+            </MenuItem>
+          ) : null}
           {canRetry(job) ? <MenuItem onSelect={() => onRetry(job)}>Retry</MenuItem> : null}
-          {job.status === "completed" ? <MenuItem onSelect={() => onOpen(job)}>Open file</MenuItem> : null}
-          {job.status === "completed" ? <MenuItem disabled={!job.filePath} onSelect={() => onReveal(job)}>Reveal in folder</MenuItem> : null}
-          {job.status === "failed" ? <MenuItem disabled={!job.filePath} onSelect={() => onReveal(job)}>View file location</MenuItem> : null}
-          {isTerminalStatus(job.status) ? <MenuItem onSelect={() => onRemove(job)}>Remove from queue</MenuItem> : null}
+          {job.status === "completed" ? (
+            <MenuItem onSelect={() => onOpen(job)}>Open file</MenuItem>
+          ) : null}
+          {job.status === "completed" ? (
+            <MenuItem disabled={!job.filePath} onSelect={() => onReveal(job)}>
+              Reveal in folder
+            </MenuItem>
+          ) : null}
+          {job.status === "failed" ? (
+            <MenuItem disabled={!job.filePath} onSelect={() => onReveal(job)}>
+              View file location
+            </MenuItem>
+          ) : null}
+          {isTerminalStatus(job.status) ? (
+            <MenuItem onSelect={() => onRemove(job)}>Remove from queue</MenuItem>
+          ) : null}
         </Menu>
       </div>
     </div>
@@ -180,5 +210,10 @@ export function QueueRow({
 }
 
 function isTerminalStatus(status: DownloadJob["status"]): boolean {
-  return status === "completed" || status === "failed" || status === "canceled" || status === "interrupted";
+  return (
+    status === "completed" ||
+    status === "failed" ||
+    status === "canceled" ||
+    status === "interrupted"
+  );
 }

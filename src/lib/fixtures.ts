@@ -521,9 +521,17 @@ export function fixtureStartDownload(args: StartDownloadArgs): DownloadJob {
   return job;
 }
 
-function updateFixtureJob(id: string, patch: Partial<Record<keyof DownloadJob, unknown>>): DownloadJob {
+function updateFixtureJob(
+  id: string,
+  patch: Partial<Record<keyof DownloadJob, unknown>>,
+): DownloadJob {
   const index = fixtureDownloads.findIndex((job) => job.id === id);
-  if (index < 0) throw new FixtureCommandError({ code: "E_NOT_FOUND", message: "That download no longer exists.", retryable: false });
+  if (index < 0)
+    throw new FixtureCommandError({
+      code: "E_NOT_FOUND",
+      message: "That download no longer exists.",
+      retryable: false,
+    });
   const base = { ...fixtureDownloads[index] } as Record<string, unknown>;
   for (const [k, v] of Object.entries(patch)) {
     if (v === undefined) delete base[k];
@@ -536,15 +544,26 @@ function updateFixtureJob(id: string, patch: Partial<Record<keyof DownloadJob, u
 
 export function fixturePauseDownload(id: string): DownloadJob {
   const job = fixtureQueue().find((item) => item.id === id);
-  if (!job) throw new FixtureCommandError({ code: "E_NOT_FOUND", message: "That download no longer exists.", retryable: false });
+  if (!job)
+    throw new FixtureCommandError({
+      code: "E_NOT_FOUND",
+      message: "That download no longer exists.",
+      retryable: false,
+    });
   if (job.status === "paused") return job;
   return updateFixtureJob(id, { status: "paused", speedBps: undefined, etaSec: undefined });
 }
 
 export function fixtureResumeDownload(id: string): DownloadJob {
   const job = fixtureQueue().find((item) => item.id === id);
-  if (!job) throw new FixtureCommandError({ code: "E_NOT_FOUND", message: "That download no longer exists.", retryable: false });
-  if (job.status !== "paused" && job.status !== "interrupted" && job.status !== "failed") return job;
+  if (!job)
+    throw new FixtureCommandError({
+      code: "E_NOT_FOUND",
+      message: "That download no longer exists.",
+      retryable: false,
+    });
+  if (job.status !== "paused" && job.status !== "interrupted" && job.status !== "failed")
+    return job;
   const restart = !job.isResumable || job.status === "failed";
   return updateFixtureJob(id, {
     status: "waiting",
@@ -560,7 +579,12 @@ export function fixtureResumeDownload(id: string): DownloadJob {
 
 export function fixtureRetryDownload(id: string): DownloadJob {
   const job = fixtureQueue().find((item) => item.id === id);
-  if (!job) throw new FixtureCommandError({ code: "E_NOT_FOUND", message: "That download no longer exists.", retryable: false });
+  if (!job)
+    throw new FixtureCommandError({
+      code: "E_NOT_FOUND",
+      message: "That download no longer exists.",
+      retryable: false,
+    });
   return updateFixtureJob(id, {
     status: "waiting",
     progress: 0,
@@ -575,7 +599,12 @@ export function fixtureRetryDownload(id: string): DownloadJob {
 }
 
 export function fixtureCancelDownload(id: string): DownloadJob {
-  return updateFixtureJob(id, { status: "canceled", speedBps: undefined, etaSec: undefined, isResumable: false });
+  return updateFixtureJob(id, {
+    status: "canceled",
+    speedBps: undefined,
+    etaSec: undefined,
+    isResumable: false,
+  });
 }
 
 export function fixtureClearQueue(scope: "completed" | "all_terminal"): { removed: number } {
@@ -591,7 +620,10 @@ export function fixtureClearQueue(scope: "completed" | "all_terminal"): { remove
 
 export function fixtureRemoveDownload(id: string): { ok: true } {
   ensureQueueFixtures();
-  fixtureDownloads = fixtureDownloads.filter((job) => !(job.id === id && ["completed","failed","canceled","interrupted"].includes(job.status)));
+  fixtureDownloads = fixtureDownloads.filter(
+    (job) =>
+      !(job.id === id && ["completed", "failed", "canceled", "interrupted"].includes(job.status)),
+  );
   return { ok: true };
 }
 
