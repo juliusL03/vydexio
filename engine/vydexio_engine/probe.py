@@ -292,7 +292,7 @@ def _format_from_raw(raw: dict, duration: float | None) -> dict | None:
         estimate_only = size is not None
 
     bitrate = _positive_int(raw.get("tbr") or raw.get("vbr"))
-    label = _video_label(height, extension, video_codec, has_audio)
+    label = _video_label(height, extension, video_codec)
     return {
         "id": str(raw.get("format_id") or "original"),
         "label": label,
@@ -334,7 +334,7 @@ def _format_from_info(info: dict, duration: float | None) -> dict | None:
 
     return {
         "id": "original",
-        "label": _video_label(height, extension, video_codec, has_audio),
+        "label": _video_label(height, extension, video_codec),
         "container": extension,
         "width": width,
         "height": height,
@@ -346,15 +346,13 @@ def _format_from_info(info: dict, duration: float | None) -> dict | None:
     }
 
 
-def _video_label(height: int | None, extension: str, video_codec: str, has_audio: bool) -> str:
+def _video_label(height: int | None, extension: str, video_codec: str) -> str:
     resolution = f"{height}p" if height else "Original"
     container = extension.upper() if extension else "FILE"
     codec = _codec_label(video_codec)
     parts = [resolution, container]
     if codec:
         parts.append(codec)
-    if not has_audio:
-        parts.append("no audio")
     return " · ".join(parts)
 
 

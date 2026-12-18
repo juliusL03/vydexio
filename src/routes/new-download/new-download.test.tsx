@@ -210,12 +210,11 @@ describe("New Download analysis loop", () => {
 });
 
 describe("New Download selection and submission", () => {
-  it("switches tabs and warns about formats without audio", async () => {
+  it("switches tabs and allows selecting any video format", async () => {
     const user = userEvent.setup();
     await openVideoReady(user);
 
-    await user.click(screen.getByRole("radio", { name: /1080p · MP4 · H\.264 · no audio/ }));
-    expect(screen.getByRole("note")).toHaveTextContent(/no audio track/);
+    await user.click(screen.getByRole("radio", { name: /720p · MP4/ }));
 
     await user.click(screen.getByRole("tab", { name: "Audio" }));
     expect(screen.getByText("MP3 · 320 kbps · compressed")).toBeInTheDocument();
@@ -225,7 +224,7 @@ describe("New Download selection and submission", () => {
     );
 
     await user.click(screen.getByRole("tab", { name: "Video" }));
-    expect(screen.getByText("1080p · MP4 · H.264")).toBeInTheDocument();
+    expect(screen.getAllByText("1080p · MP4 · H.264")).toHaveLength(2);
   });
 
   it("updates the footer with estimated sizes and audio conversions", async () => {

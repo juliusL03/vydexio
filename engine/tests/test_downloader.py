@@ -86,11 +86,78 @@ def test_command_uses_explicit_argv_and_a_hidden_staging_dir(tmp_path: Path) -> 
 
     assert command[:1] == ["engine"]
     assert "--no-part" in command
-    assert command[command.index("-f") + 1] == "v-1080"
+    # Video formats may be video-only; merge compatible audio and force a playable container.
+    assert (
+        command[command.index("-f") + 1]
+        == "v-1080[acodec!=none]/v-1080+bestaudio[ext=m4a]/bestaudio/best"
+    )
+    assert command[command.index("--merge-output-format") + 1] == "mp4"
     template = Path(command[command.index("-o") + 1])
     assert template == job.work_dir / "media.%(ext)s"
     assert template.parent.name == ".vydexio-job-1"
     assert command[-1] == "https://media.example.org/film.mp4"
+
+
+def test_command_keeps_audio_format_selection_unchanged(tmp_path: Path) -> None:
+    (tmp_path / "out").mkdir()
+    (tmp_path / "tmp").mkdir()
+    manager = _manager([])
+    job = manager._prepare(
+        _params(
+            tmp_path,
+            formatId="140",
+            mediaKind="audio",
+            outputName="Song.m4a",
+        )
+    )
+    command = manager._command(job)
+
+    assert command[command.index("-f") + 1] == "140"
+
+
+def test_command_uses_bestaudio_for_audio_conversion(tmp_path: Path) -> None:
+    (tmp_path / "out").mkdir()
+    (tmp_path / "tmp").mkdir()
+    manager = _manager([])
+    job = manager._prepare(
+        _params(
+            tmp_path,
+            formatId=None,
+            mediaKind="audio",
+            convertTo="mp3",
+            outputName="Song.mp3",
+        )
+    )
+    command = manager._command(job)
+
+    assert command[command.index("-f") + 1] == "bestaudio/best"
+
+
+def test_command_defaults_to_merged_video_audio_for_video_downloads(tmp_path: Path) -> None:
+    (tmp_path / "out").mkdir()
+    (tmp_path / "tmp").mkdir()
+    manager = _manager([])
+    job = manager._prepare(_params(tmp_path, formatId=None, mediaKind="video"))
+    command = manager._command(job)
+
+    assert command[command.index("-f") + 1] == "bv*+ba/b"
+    assert command[command.index("--merge-output-format") + 1] == "mp4"
+
+
+def test_command_picks_webm_compatible_audio_for_webm_output(tmp_path: Path) -> None:
+    (tmp_path / "out").mkdir()
+    (tmp_path / "tmp").mkdir()
+    manager = _manager([])
+    job = manager._prepare(
+        _params(tmp_path, formatId="248", mediaKind="video", outputName="Clip.webm")
+    )
+    command = manager._command(job)
+
+    assert (
+        command[command.index("-f") + 1]
+        == "248[acodec!=none]/248+bestaudio[ext=webm]/bestaudio/best"
+    )
+    assert command[command.index("--merge-output-format") + 1] == "webm"
 
 
 def test_completion_moves_the_staged_file_into_place(tmp_path: Path) -> None:

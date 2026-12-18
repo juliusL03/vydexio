@@ -109,6 +109,42 @@ def test_normalizes_a_direct_media_file() -> None:
     assert result["audioTargets"][0]["container"] == "m4a"
 
 
+def test_video_only_format_label_does_not_promise_silence() -> None:
+    info = {
+        "title": "Silent source row",
+        "extractor_key": "Generic",
+        "webpage_url": "https://media.example.org/silent.mp4",
+        "duration": 60,
+        "formats": [
+            {
+                "format_id": "v-1080",
+                "ext": "mp4",
+                "vcodec": "avc1.640028",
+                "acodec": "none",
+                "width": 1920,
+                "height": 1080,
+                "tbr": 8000,
+                "url": "https://cdn/video.mp4",
+            },
+            {
+                "format_id": "audio",
+                "ext": "m4a",
+                "vcodec": "none",
+                "acodec": "mp4a.40.2",
+                "abr": 128,
+                "url": "https://cdn/audio.m4a",
+            },
+        ],
+    }
+
+    result = probe.normalize(info, "https://media.example.org/silent.mp4")
+
+    video = result["formats"][0]
+    assert video["hasAudio"] is False
+    assert video["label"] == "1080p · MP4 · H.264"
+    assert "no audio" not in video["label"].lower()
+
+
 def test_audio_only_source_reports_audio_kind() -> None:
     info = {
         "title": "Designing with sound",

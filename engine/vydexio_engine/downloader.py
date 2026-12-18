@@ -44,6 +44,7 @@ class DownloadJob:
     format_id: str | None
     convert_to: str | None
     resume: bool
+    media_kind: str = "video"
     cancel_event: threading.Event = field(default_factory=threading.Event)
     delete_partial: bool = True
     stop_state: str = "canceled"  # canceled | paused
@@ -138,6 +139,7 @@ class DownloadManager:
         output_name = _required_string(params, "outputName")
         format_id = _optional_string(params, "formatId")
         convert_to = _optional_string(params, "convertTo")
+        media_kind = (_optional_string(params, "mediaKind") or "video").lower()
         resume = bool(params.get("resume", False))
 
         if format_id is not None and not _FORMAT_ID.fullmatch(format_id):
@@ -166,6 +168,7 @@ class DownloadManager:
             format_id=format_id,
             convert_to=convert_to,
             resume=resume,
+            media_kind=media_kind,
             work_dir=work_dir,
             target=target,
         )
@@ -273,9 +276,28 @@ class DownloadManager:
         if job.resume:
             arguments.append("--continue")
         if job.format_id and job.format_id != "original":
-            arguments.extend(["-f", job.format_id])
+            if job.media_kind == "video" and not job.convert_to:
+                # The selected video stream may be video-only (no audio). Prefer it
+                # as-is when it already carries audio, otherwise merge best audio;
+                # fall back to a complete "best" file rather than a silent one.
+                target_ext = (paths.extension_of(job.output_name) or "mp4").lower()
+                audio = _compatible_audio(target_ext)
+                arguments.extend(
+                    [
+                        "-f",
+                        f"{job.format_id}[acodec!=none]/{job.format_id}+{audio}/best",
+                        "--merge-output-format",
+                        target_ext,
+                    ]
+                )
+            else:
+                arguments.extend(["-f", job.format_id])
         elif job.convert_to:
             arguments.extend(["-f", "bestaudio/best"])
+        elif job.media_kind == "video":
+            # Never download a silent video: require merged video+audio by default.
+            target_ext = (paths.extension_of(job.output_name) or "mp4").lower()
+            arguments.extend(["-f", "bv*+ba/b", "--merge-output-format", target_ext])
         arguments.append(job.url)
         return self._command_factory(arguments)
 
@@ -464,6 +486,16 @@ def _optional_string(params: dict, key: str) -> str | None:
         raise EngineError("E_INTERNAL", f"Parameter {key} must be a string.", retryable=False)
     value = value.strip()
     return value or None
+
+
+def _compatible_audio(target_ext: str) -> str:
+    """Picks an audio stream that muxes cleanly into the target container."""
+    ext = target_ext.lower().lstrip(".")
+    if ext == "mp4":
+        return "bestaudio[ext=m4a]/bestaudio"
+    if ext == "webm":
+        return "bestaudio[ext=webm]/bestaudio"
+    return "bestaudio"
 
 
 def _directory(params: dict, key: str) -> Path:
