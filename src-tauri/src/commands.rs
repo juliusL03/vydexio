@@ -11,9 +11,10 @@ use uuid::Uuid;
 use crate::db;
 use crate::error::{AppError, ErrorCode};
 use crate::models::{
-    AnalyzeArgs, AnalyzeResult, BootstrapPayload, DownloadJob, Entitlement, HistoryEntry, IdArgs,
-    LibraryFooterStats, LibraryItem, LibraryRefreshResult, ListHistoryArgs, ListLibraryArgs,
-    MediaKind, Page, PathArgs, Settings, StartDownloadArgs,
+    AnalyzeArgs, AnalyzeResult, AppInfo, BootstrapPayload, ClearTempResult, DownloadJob,
+    Entitlement, HistoryEntry, IdArgs, LibraryFooterStats, LibraryItem, LibraryRefreshResult,
+    ListHistoryArgs, ListLibraryArgs, MediaKind, Page, PathArgs, Settings, StartDownloadArgs,
+    UpdateSettingsArgs,
 };
 use crate::settings;
 use crate::state::AppState;
@@ -645,7 +646,155 @@ pub async fn choose_download_folder(app: AppHandle) -> Result<Settings, AppError
     let fallback = current.download_folder.clone();
     let current = current.normalized(fallback);
     settings::save(&app, &current)?;
+    let _ = tauri::Emitter::emit(&app, "settings:changed", &current);
     Ok(current)
+}
+
+#[tauri::command]
+pub async fn get_settings(app: AppHandle) -> Result<Settings, AppError> {
+    settings::load(&app)
+}
+
+#[tauri::command]
+pub async fn update_settings(
+    app: AppHandle,
+    args: UpdateSettingsArgs,
+) -> Result<Settings, AppError> {
+    let mut current = settings::load(&app)?;
+    let patch = args.patch;
+
+    if let Some(theme) = patch.theme {
+        current.theme = theme;
+    }
+    if let Some(concurrency) = patch.concurrency {
+        current.concurrency = concurrency.clamp(1, 4);
+    }
+    if let Some(value) = patch.default_video_quality {
+        current.default_video_quality = value;
+    }
+    if let Some(value) = patch.default_audio_format {
+        current.default_audio_format = value;
+    }
+    if let Some(value) = patch.keep_temp_files {
+        current.keep_temp_files = value;
+    }
+    if let Some(value) = patch.auto_index_library {
+        current.auto_index_library = value;
+    }
+    if let Some(value) = patch.notifications {
+        current.notifications = value;
+    }
+    if let Some(value) = patch.check_updates {
+        current.check_updates = value;
+    }
+    if let Some(folder) = patch.download_folder {
+        let trimmed = folder.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::path_invalid("Choose a download folder."));
+        }
+        let path = PathBuf::from(trimmed);
+        if path.exists() && !path.is_dir() {
+            return Err(AppError::path_invalid(
+                "The download folder must be a folder, not a file.",
+            ));
+        }
+        std::fs::create_dir_all(&path).map_err(|error| {
+            AppError::path_invalid("That folder can't be used. Choose a writable folder.")
+                .with_detail(error.to_string())
+        })?;
+        // Verify writable by probing a temp file.
+        let probe = path.join(".vydexio-write-probe");
+        std::fs::write(&probe, b"ok").map_err(|error| {
+            AppError::path_invalid("That folder is not writable.").with_detail(error.to_string())
+        })?;
+        let _ = std::fs::remove_file(&probe);
+        current.download_folder = path.to_string_lossy().to_string();
+    }
+
+    let fallback = current.download_folder.clone();
+    let current = current.normalized(fallback);
+    settings::save(&app, &current)?;
+    let _ = tauri::Emitter::emit(&app, "settings:changed", &current);
+    Ok(current)
+}
+
+#[tauri::command]
+pub async fn clear_temp_files(state: State<'_, AppState>) -> Result<ClearTempResult, AppError> {
+    let temp_folder = state.cache_dir.join("tmp");
+    if !temp_folder.exists() {
+        return Ok(ClearTempResult {
+            bytes_freed: 0,
+            removed_entries: 0,
+        });
+    }
+    // Safety: only clear inside the app-managed temp folder.
+    let canonical = temp_folder
+        .canonicalize()
+        .unwrap_or_else(|_| temp_folder.clone());
+    let cache_canonical = state
+        .cache_dir
+        .canonicalize()
+        .unwrap_or_else(|_| state.cache_dir.clone());
+    if !contains(&cache_canonical, &canonical) && canonical != cache_canonical {
+        return Err(AppError::path_invalid(
+            "Temp folder is not inside the app cache.",
+        ));
+    }
+
+    let mut freed_bytes: u64 = 0;
+    let mut removed_entries: u64 = 0;
+    let entries = std::fs::read_dir(&canonical).map_err(|error| {
+        AppError::new(
+            crate::error::ErrorCode::Io,
+            "Could not read the temp folder.",
+        )
+        .with_detail(error.to_string())
+    })?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let meta = std::fs::symlink_metadata(&path).ok();
+        let size = meta
+            .as_ref()
+            .map(|m| {
+                if m.is_file() {
+                    m.len()
+                } else {
+                    storage::folder_bytes(&path)
+                }
+            })
+            .unwrap_or(0);
+        let is_dir = meta.as_ref().is_some_and(|m| m.is_dir());
+        let removed = if is_dir {
+            std::fs::remove_dir_all(&path).is_ok()
+        } else {
+            std::fs::remove_file(&path).is_ok()
+        };
+        if removed {
+            freed_bytes = freed_bytes.saturating_add(size);
+            removed_entries += 1;
+        }
+    }
+    Ok(ClearTempResult {
+        bytes_freed: freed_bytes,
+        removed_entries,
+    })
+}
+
+#[tauri::command]
+pub async fn get_app_info(app: AppHandle) -> Result<AppInfo, AppError> {
+    Ok(AppInfo {
+        version: app.package_info().version.to_string(),
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+    })
+}
+
+/// Static local entitlement. No account store, keychain, or billing SDK is
+/// involved in the MVP; the shape exists so later licensing work does not
+/// rewrite the Account screen.
+#[tauri::command]
+pub async fn get_entitlement() -> Result<Entitlement, AppError> {
+    Ok(Entitlement::default())
 }
 
 #[tauri::command]

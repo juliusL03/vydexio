@@ -14,6 +14,8 @@ class FakeManager:
     def __init__(self) -> None:
         self.started: list[dict] = []
         self.canceled: list[tuple[str, bool]] = []
+        self.converted: list[dict] = []
+        self.thumbnails: list[dict] = []
         self.shutdown_called = False
 
     def start(self, params: dict) -> None:
@@ -23,9 +25,11 @@ class FakeManager:
         self.canceled.append((job_id, delete_partial))
 
     def convert(self, params: dict) -> dict:
-        return {"path": "/tmp/converted.m4a"}
+        self.converted.append(params)
+        return {"accepted": True}
 
     def thumbnail(self, params: dict) -> dict:
+        self.thumbnails.append(params)
         return {"path": "/tmp/thumb.jpg"}
 
     def shutdown(self) -> None:
@@ -149,3 +153,61 @@ def test_shutdown_responds_and_stops_the_loop() -> None:
     assert frames[1]["result"] == {"ok": True}
     assert manager.shutdown_called
     assert len(frames) == 2
+
+
+def test_convert_and_thumbnail_dispatch_to_the_manager() -> None:
+    manager = FakeManager()
+    frames, _ = _run(
+        [
+            _request(
+                "r1",
+                "convert",
+                {
+                    "jobId": "job-1",
+                    "inputPath": "/tmp/song.m4a",
+                    "target": "mp3",
+                    "outputDir": "/tmp/out",
+                },
+            ),
+            _request(
+                "r2",
+                "thumbnail",
+                {
+                    "jobId": "job-1",
+                    "inputPath": "/tmp/song.mp3",
+                    "outputPath": "/tmp/cover.jpg",
+                },
+            ),
+        ],
+        manager=manager,
+    )
+
+    assert frames[1]["result"] == {"accepted": True}
+    assert frames[2]["result"] == {"path": "/tmp/thumb.jpg"}
+    assert manager.converted[0]["target"] == "mp3"
+    assert manager.thumbnails[0]["outputPath"] == "/tmp/cover.jpg"
+
+
+def test_convert_ffmpeg_error_uses_the_wire_code() -> None:
+    class FailingManager(FakeManager):
+        def convert(self, params: dict) -> dict:
+            raise EngineError("E_FFMPEG", "FFmpeg is not available.", retryable=False)
+
+    frames, _ = _run(
+        [
+            _request(
+                "r1",
+                "convert",
+                {
+                    "jobId": "job-1",
+                    "inputPath": "/tmp/song.m4a",
+                    "target": "mp3",
+                    "outputDir": "/tmp/out",
+                },
+            )
+        ],
+        manager=FailingManager(),
+    )
+
+    assert frames[1]["error"]["data"]["code"] == "E_FFMPEG"
+    assert frames[1]["error"]["data"]["retryable"] is False

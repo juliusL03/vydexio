@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import paths, policy
-from .convert import convert_audio, ffmpeg_path
+from .convert import convert_audio, thumbnail as extract_thumbnail
 from .errors import EngineError
 from .ytdlp import child_command
 
@@ -63,11 +63,13 @@ class DownloadManager:
         command_factory: Callable[[list[str]], list[str]] = child_command,
         popen: Callable[..., subprocess.Popen] = subprocess.Popen,
         converter: Callable[..., None] = convert_audio,
+        thumbnailer: Callable[..., None] = extract_thumbnail,
     ) -> None:
         self._notify = notify
         self._command_factory = command_factory
         self._popen = popen
         self._converter = converter
+        self._thumbnailer = thumbnailer
         self._lock = threading.Lock()
         self._jobs: dict[str, DownloadJob] = {}
         self._shutting_down = False
@@ -342,7 +344,13 @@ class DownloadManager:
             extension = paths.extension_of(job.target.name) or job.convert_to
             converted = paths.ensure_within(job.work_dir, job.work_dir / f"converted.{extension}")
             paths.remove_quietly(converted)
-            self._converter(source, converted, job.convert_to)
+            try:
+                self._converter(source, converted, job.convert_to)
+            except Exception:
+                # Conversion failures must not produce a partial final file.
+                # The source is still intact; only the staged output is dropped.
+                paths.remove_quietly(converted)
+                raise
             paths.remove_quietly(source)
             source = converted
             paths.fsync_file(source)
@@ -392,47 +400,23 @@ class DownloadManager:
     # The protocol allowlist includes these methods for later sprints. They are
     # wired now so the engine never rejects a documented method as unknown.
     def convert(self, params: dict) -> dict:
-        input_path = Path(_required_string(params, "inputPath"))
+        input_path = _absolute_file(params, "inputPath")
         output_dir = _directory(params, "outputDir")
         target = _required_string(params, "target")
-        if not input_path.is_file():
-            raise EngineError("E_NOT_FOUND", "That media file is missing.", retryable=False)
         extension = "".join(char for char in target.lower() if char.isalnum())[:8] or "m4a"
         output = paths.unique_target(output_dir, f"{input_path.stem}.{extension}")
         self._converter(input_path, output, target)
-        return {"path": str(output)}
+        return {"accepted": True}
 
     def thumbnail(self, params: dict) -> dict:
-        input_path = Path(_required_string(params, "inputPath"))
-        output_path = Path(_required_string(params, "outputPath"))
-        if not input_path.is_file():
-            raise EngineError("E_NOT_FOUND", "That media file is missing.", retryable=False)
+        input_path = _absolute_file(params, "inputPath")
+        output_path = _absolute_path(params, "outputPath")
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        at = params.get("atSec", 0)
         try:
-            at_value = max(0.0, float(at))
+            at = max(0.0, float(params.get("atSec", 0)))
         except (TypeError, ValueError):
-            at_value = 0.0
-        command = [
-            ffmpeg_path(),
-            "-nostdin",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-y",
-            "-ss",
-            f"{at_value:.3f}",
-            "-i",
-            str(input_path),
-            "-frames:v",
-            "1",
-            "-vf",
-            "scale=640:-2",
-            str(output_path),
-        ]
-        completed = subprocess.run(command, capture_output=True, text=True, check=False)
-        if completed.returncode != 0 or not output_path.exists():
-            raise EngineError("E_FFMPEG", "A thumbnail could not be created.", retryable=True)
+            at = 0.0
+        self._thumbnailer(input_path, output_path, at_sec=at)
         return {"path": str(output_path)}
 
 
@@ -504,6 +488,24 @@ def _directory(params: dict, key: str) -> Path:
         return paths.assert_directory(raw, key)
     except ValueError as error:
         raise EngineError("E_PATH_INVALID", str(error), retryable=False) from error
+
+
+def _absolute_path(params: dict, key: str) -> Path:
+    raw = _required_string(params, key)
+    try:
+        candidate = Path(raw)
+    except ValueError as error:
+        raise EngineError("E_PATH_INVALID", f"{key} is not a valid path.", retryable=False) from error
+    if not candidate.is_absolute():
+        raise EngineError("E_PATH_INVALID", f"{key} must be absolute.", retryable=False)
+    return candidate
+
+
+def _absolute_file(params: dict, key: str) -> Path:
+    candidate = _absolute_path(params, key)
+    if not candidate.is_file():
+        raise EngineError("E_NOT_FOUND", "That media file is missing.", retryable=False)
+    return candidate
 
 
 def _terminate(process: subprocess.Popen | None) -> None:

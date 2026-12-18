@@ -265,8 +265,8 @@ impl Default for Entitlement {
             plan: "free",
             status: "local",
             features: EntitlementFeatures {
-                max_concurrent: 2,
-                audio_conversion: false,
+                max_concurrent: 4,
+                audio_conversion: true,
                 bulk_actions: false,
             },
         }
@@ -450,4 +450,54 @@ pub struct LibraryRefreshResult {
 pub struct LibraryFooterStats {
     pub count: u64,
     pub total_bytes: u64,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SettingsPatch {
+    pub theme: Option<Theme>,
+    pub download_folder: Option<String>,
+    pub concurrency: Option<u8>,
+    pub default_video_quality: Option<VideoQuality>,
+    pub default_audio_format: Option<AudioFormat>,
+    pub keep_temp_files: Option<bool>,
+    pub auto_index_library: Option<bool>,
+    pub notifications: Option<bool>,
+    pub check_updates: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub version: String,
+    pub os: String,
+    pub arch: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearTempResult {
+    pub bytes_freed: u64,
+    pub removed_entries: u64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateSettingsArgs {
+    pub patch: SettingsPatch,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Entitlement;
+
+    #[test]
+    fn local_entitlement_matches_the_account_spec() {
+        let entitlement = Entitlement::default();
+        assert_eq!(entitlement.plan, "free");
+        assert_eq!(entitlement.status, "local");
+        assert_eq!(entitlement.features.max_concurrent, 4);
+        assert!(entitlement.features.audio_conversion);
+        assert!(!entitlement.features.bulk_actions);
+    }
 }

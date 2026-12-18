@@ -391,46 +391,58 @@ open/reveal behave correctly for real/missing files.
 
 ---
 
-### Sprint 12 — Settings (M8)
+### Sprint 12 — Settings (M8) — **CODE COMPLETE (2026-12-19), manual QA pending**
 
 **Goal:** preferences that actually persist.
 
-- [ ] `tauri-plugin-store` schema + validation + corrupted-store fallback
-- [ ] Processing: concurrency, default video/audio
-- [ ] Storage: folder picker + validation, temp retention, clear temp (bytes freed)
-- [ ] Behavior toggles; About/Legal group
-- [ ] Dirty/save/reset model; `Cmd/Ctrl+S`; revert on server rejection
-- [ ] Inline folder error + reset confirm (both undesigned — implement and log deviation)
+- [x] `tauri-plugin-store` schema + validation + corrupted-store fallback (existing `settings.rs`; values normalized)
+- [x] Processing: concurrency, default video/audio
+- [x] Storage: folder picker + validation (writable probe), temp retention, clear temp (bytes freed)
+- [x] Behavior toggles; About/Legal group + version/platform info
+- [x] Dirty/save/reset model; `Cmd/Ctrl+S`; revert on server rejection (theme immediate exception)
+- [x] Inline folder error + reset confirm + clear-temp confirm (undesigned states — implemented)
 
-**Exit:** every setting survives restart; invalid folder never replaces a working one; changing folder moves nothing.
+**Notes:** Rust adds `get_settings`, `update_settings({ patch })`, `clear_temp_files`, `get_app_info`; `settings:changed`
+emitted on save/picker. Theme applies immediately (documented exception); all other controls apply on Save. Folder
+changes validate existence/directory/writability before persisting; changing folder never moves files.
+
+**Exit (code):** settings screen wired; unit tests for dirty/patch computation; gates green. **Pending manual QA:** restart persistence (concurrency 3 + save), unwritable/file/removed-volume folder cases, temp clear on real app, visual parity to `3:748`.
 **Risk:** folder validation on removed volumes (macOS) / network drives (Windows).
 
 ---
 
-### Sprint 13 — FFmpeg and processing (M9)
+### Sprint 13 — FFmpeg and processing (M9) — **CODE COMPLETE (2026-12-19), manual QA pending**
 
 **Goal:** audio conversion and thumbnails, licencing-safe.
 
-- [ ] Bundle pinned LGPL FFmpeg per target; license notices; provenance note
-- [ ] `convert`: M4A/MP3/Opus/FLAC with explicit argv; bitrate/codec mapping
-- [ ] `thumbnail`: frame extraction for video, cover art for audio
-- [ ] Conversion failure keeps the source; no orphan temp files
-- [ ] Audio target notes surfaced (lossy→lossy)
+- [ ] Bundle pinned LGPL FFmpeg per target — **blocked by ADR-009:** private builds use the verified Homebrew GPL build;
+  bundling requires a superseding ADR before distribution
+- [x] License notices + provenance note ship in the bundle (`licenses/THIRD_PARTY_NOTICES.md`)
+- [x] `convert`: M4A/MP3/Opus/FLAC with explicit argv; bitrate/codec mapping
+- [x] `thumbnail`: frame extraction for video, cover art for audio
+- [x] Conversion failure keeps the source; no orphan temp files
+- [x] Audio target notes surfaced (lossy→lossy) — already implemented and covered by `new-download.test.tsx`
 
-**Exit:** each codec produces a valid file; missing ffmpeg fails with `E_FFMPEG`, not a crash; notices ship.
-**Risk:** LGPL codec limits — if a target needs a GPL-only encoder, remove it from the UI rather than ship a violation.
+**Notes:** `convert_audio()` and `thumbnail()` stage output in a hidden sibling file and atomically rename it; failures
+remove the staged file. `thumbnail()` uses `-map 0:v:0`, so it reads a video frame or embedded audio cover art.
+`DownloadManager.convert()` now returns `{ accepted: true }` to match the integration contract.
+**Exit (code):** codec/argv/atomic-output tests pass; missing FFmpeg maps to `E_FFMPEG`; notices ship.
+**Pending manual QA:** real FFmpeg output per codec, cover art on a tagged audio file, missing-FFmpeg path in the app.
+**Risk:** LGPL codec limits — no GPL-only video encoder is used; the conversion matrix is LGPL-compatible.
 
 ---
 
-### Sprint 14 — Account and Pricing (M10) — half sprint
+### Sprint 14 — Account and Pricing (M10) — half sprint — **Account code complete (2026-12-19)**
 
 **Goal:** honest commercial surface, zero payment.
 
-- [ ] `get_entitlement` local static value
-- [ ] Account page rows; disabled actions with reasons; assurance block
+- [x] `get_entitlement` local static value
+- [x] Account page rows; disabled actions with reasons; assurance block
 - [ ] Pricing page with **verbatim** Figma copy; period toggle; disabled CTAs
 - [ ] Zero-invoke/zero-fetch assertions on the Pricing route
 
+**Notes:** Account uses only `get_entitlement` and `get_app_info`; bundled legal notices are imported at build time
+so no third runtime IPC call is needed. Local entitlement is `{ free, local, 4, audioConversion, no bulk }`.
 **Exit:** no price invented, no SDK added, "planned" visible above the fold.
 **Risk:** temptation to add a waitlist — that's a network + privacy surface; don't.
 

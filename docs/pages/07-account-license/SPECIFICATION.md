@@ -68,7 +68,9 @@ Navigate to Pricing (informational), open legal information, copy version/diagno
 |---|---|
 | `get_entitlement` | Reads the local entitlement |
 | `get_app_info` | Version, arch, OS for the diagnostics row |
-| `open_file` (licenses) | Open the bundled license notices |
+
+The bundled `licenses/THIRD_PARTY_NOTICES.md` is imported into the renderer at build time and shown in a local
+dialog. It does not add a third runtime IPC call, and `open_file` remains restricted to approved media paths.
 
 No events. No billing SDK. No keychain access in MVP.
 

@@ -20,12 +20,15 @@ import {
 import type {
   AnalyzeArgs,
   AppError,
+  AppInfo,
+  ClearTempResult,
+  Entitlement,
   LibraryFooterStats,
   LibraryItem,
   LibraryRefreshResult,
   ListLibraryArgs,
   Page,
-  Settings,
+  SettingsPatch,
   StartDownloadArgs,
 } from "@/types/ipc";
 
@@ -87,7 +90,8 @@ function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
         items = items.filter((item) => item.mediaKind === request.kind);
       }
       if (request.sort === "oldest") items.sort((a, b) => a.addedAt - b.addedAt);
-      else if (request.sort === "largest") items.sort((a, b) => (b.sizeBytes ?? 0) - (a.sizeBytes ?? 0));
+      else if (request.sort === "largest")
+        items.sort((a, b) => (b.sizeBytes ?? 0) - (a.sizeBytes ?? 0));
       else if (request.sort === "name") items.sort((a, b) => a.title.localeCompare(b.title));
       else items.sort((a, b) => b.addedAt - a.addedAt);
       const limit = request.limit ?? 50;
@@ -137,12 +141,18 @@ function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
       return fixtureChooseFolder(overview.bootstrap.settings) as T;
     case "get_settings":
       return overview.bootstrap.settings as T;
-    case "get_storage_stats":
-      return overview.bootstrap.storage as T;
     case "update_settings": {
-      const patch = (args ?? {}) as Partial<Settings>;
+      const patch = ((args ?? {}) as { patch?: SettingsPatch }).patch ?? {};
       return { ...overview.bootstrap.settings, ...patch } as T;
     }
+    case "clear_temp_files":
+      return { bytesFreed: 0, removedEntries: 0 } satisfies ClearTempResult as T;
+    case "get_app_info":
+      return { version: "0.1.0", os: "macos", arch: "aarch64" } satisfies AppInfo as T;
+    case "get_entitlement":
+      return overview.bootstrap.entitlement satisfies Entitlement as T;
+    case "get_storage_stats":
+      return overview.bootstrap.storage as T;
     case "open_file":
     case "reveal_in_folder":
       return { ok: true } as T;

@@ -2,8 +2,8 @@
 
 > Update at the end of every milestone. Keep it short and current.
 
-**Last updated:** 2026-12-18
-**Phase:** **Sprint 11 in progress** (Media Library, M7) · core library indexing/UI landed · manual QA pending
+**Last updated:** 2026-12-19
+**Phase:** **Sprint 14 Account & License code complete** (M10 half) · Pricing page next · manual QA pending across Sprints 9–13
 
 ## Figma access
 
@@ -116,6 +116,30 @@ count + load more, and distinct never/no-matches empty states; clear-history use
 are not deleted. Gates pass (typecheck/lint/test/build, cargo fmt/clippy/test, pytest). **Manual desktop QA still
 pending:** 1,000-row paging/scroll behavior in the real app, real completed/failed/canceled/restricted rows appearing
 after engine runs, and copy/open/reveal behavior against real files.
+
+**Milestone 8 — Sprint 11 code complete (2026-12-18).** Media Library is implemented with SQLite-backed indexing,
+search/filter/sort, card/list views, delete/reveal/open actions, and a refresh command. Gates passed; manual desktop QA
+is pending for real indexing/removal/reveal behavior.
+
+**Milestone 8 — Sprint 12 code complete (2026-12-19).** Settings is implemented with persisted store-backed
+preferences, validated folder picking, temp clearing, immediate theme application, dirty/save/reset model, and
+`Cmd/Ctrl+S`. Gates passed; manual desktop QA is pending for restart persistence, invalid folder cases, real temp clear,
+and Figma `3:748` parity.
+
+**Milestone 9 — Sprint 13 code complete (2026-12-19).** FFmpeg processing is wired for the LGPL-compatible audio
+matrix (M4A/MP3/Opus/FLAC) with explicit argv and staged atomic outputs. Thumbnails use `-map 0:v:0` for video frames
+and embedded audio cover art, with staged outputs and failure cleanup. Missing FFmpeg maps to `E_FFMPEG`; conversion
+failures keep the source. A third-party notice/provenance file ships in the bundle. Engine tests pass (69/69).
+**Manual QA pending:** real per-codec output, tagged audio cover art, and missing-FFmpeg behavior in the desktop app.
+**Distribution blocker:** no FFmpeg binary is bundled; ADR-009 must be superseded before public distribution.
+
+**Milestone 10 — Sprint 14 Account & License code complete (2026-12-19).** The Account screen is a local/free surface
+with no account, price, launch date, checkout, telemetry, or network call. Rust exposes `get_entitlement` with the
+approved `{ free, local, maxConcurrent: 4, audioConversion: true, bulkActions: false }` value; the only page-load IPC
+calls are `get_entitlement` and `get_app_info`. Future Sign in and Activate rows are disabled, out of the tab order,
+and carry tooltip reasons. Bundled third-party notices open in a local dialog, preserving the two-call allowlist.
+**Pending:** Pricing page (verbatim Figma copy, period toggle, disabled CTAs, zero-invoke assertions) and human pixel
+review of frame `3:940`.
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
@@ -298,7 +322,7 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 | 6 | Overview 1280/1024 layouts not manually resized; no E2E harness yet | Two acceptance items remain pending; component tests cover behaviour | Sprint 15 hardening |
 | 7 | `3:1334` shield is drawn at 28px but uses the shared 32px icon size | 4px visual difference on the workspace card | Design review |
 | 8 | New Download 1280/1024 layout and keyboard-only pass not manually exercised | Save card is `w-full` below 1280; native controls implemented but unverified by hand | Sprint 15 hardening |
-| 9 | Conversion failure removes the staged source (no fallback file) | A failed MP3/M4A/Opus/FLAC conversion loses the download; revisit in Sprint 10 conversion work | Sprint 10 |
+| 9 | Real FFmpeg outputs not manually verified per codec | Unit tests cover argv/failure paths, but valid audio and cover art need a fresh desktop run | Manual QA |
 | 10 | macOS `.dmg` resource layout not yet built | `bundle.resources` is validated by `cargo` and exercised by Windows CI; the first macOS release bundle is Sprint 17 | Sprint 17 |
 
 ## Known limitations of the audit
@@ -339,12 +363,13 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Sprint 9 manual QA (M6 closeout).** On a real desktop run, verify pause/resume/cancel/retry, restart-mid-download
-   recovery (kill app during active download), event-storm (10 jobs) with no lost final state, and a non-resumable source
-   showing “Restart” (not “Resume”). Record results in `docs/pages/03-download-queue/ACCEPTANCE_CRITERIA.md`.
-2. **Sprint 10 — Conversion & post-processing (M8).** FFmpeg audio conversion pipeline (m4a/mp3/opus/flac), temp-workspace
-   cleanup policy, keep-failed-conversion-source behavior, and conversion progress/state in queue.
-3. Run a human/image-capable pixel pass on `3:1348`, `3:3467`, `3:4154`, `3:3640`–`3:4025`, Overview, and Queue frames,
-   then record the result in the page-spec verification logs (Blockers #1).
-4. Manual resize + keyboard pass at 1280×800 and 1024×768 for Overview, New Download, and Queue (Blockers #6/#8).
+1. **Sprint 14 — Pricing (M10 closeout).** Implement `08-future-pricing` from Figma with verbatim copy, period toggle,
+   disabled CTAs, and zero-invoke/zero-fetch assertions. No payment SDK, waitlist, or network surface.
+2. **Sprint 14 manual QA.** Human pixel pass on `3:940` and sidebar profile → Account → Pricing in the running desktop
+   app; record results in `docs/pages/07-account-license/ACCEPTANCE_CRITERIA.md`.
+3. **Sprints 9–13 manual QA.** Verify queue recovery/events, history rows, library indexing, settings persistence,
+   fresh downloads with audio, real per-codec FFmpeg output, tagged-audio cover art, and missing-FFmpeg behavior after a
+   full app restart. Previously downloaded broken files cannot be repaired in place.
+4. Run a human/image-capable pixel pass on Overview, New Download, Queue, History, Library, Settings, and Account frames
+   (Blockers #1).
 5. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~14 GiB free.

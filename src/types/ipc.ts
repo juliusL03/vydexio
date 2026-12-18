@@ -218,6 +218,29 @@ export interface LibraryFooterStats {
   totalBytes: number;
 }
 
+export interface SettingsPatch {
+  theme?: Theme;
+  downloadFolder?: string;
+  concurrency?: 1 | 2 | 3 | 4;
+  defaultVideoQuality?: "best" | "1080p" | "720p" | "ask";
+  defaultAudioFormat?: "m4a" | "mp3" | "opus" | "flac" | "ask";
+  keepTempFiles?: boolean;
+  autoIndexLibrary?: boolean;
+  notifications?: boolean;
+  checkUpdates?: boolean;
+}
+
+export interface AppInfo {
+  version: string;
+  os: string;
+  arch: string;
+}
+
+export interface ClearTempResult {
+  bytesFreed: number;
+  removedEntries: number;
+}
+
 export interface ListHistoryArgs {
   query?: string;
   kind?: MediaKind;

@@ -228,7 +228,7 @@ function payload(overrides: Partial<BootstrapPayload>): BootstrapPayload {
     entitlement: {
       plan: "free",
       status: "local",
-      features: { maxConcurrent: 2, audioConversion: false, bulkActions: false },
+      features: { maxConcurrent: 4, audioConversion: true, bulkActions: false },
     },
     queue: [],
     storage: FULL_STORAGE,

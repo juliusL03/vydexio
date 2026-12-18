@@ -44,7 +44,7 @@ Python: yt-dlp subprocess with explicit args (no shell) → writes to <outputDir
 Rust: coalesce → throttle DB writes (≤1/2s) → emit "download:progress"
 Python: on completion → verify size → atomic rename to final name → "job.completed" { path, sizeBytes }
 Rust: status=completed → insert history row → index into library → emit "download:completed"
-      → optionally request thumbnail (ffmpeg) → update library row
+      → optionally request thumbnail (ffmpeg: first video stream / audio cover art) → update library row
 ```
 
 Collision policy: never overwrite silently. Resolve to `name (2).ext`, recorded in the job row.
@@ -66,8 +66,8 @@ restart, not pretend to resume.
 
 ```
 User picks an audio target in the "Audio conversion" state → start_download with convertTo
-Python: download best video/audio source → ffmpeg -i src -vn -c:a <codec> -b:a <bitrate> out.ext
-        → delete intermediate only after verifying output exists and is non-empty
+Python: download best video/audio source → ffmpeg -i src -vn -c:a <codec> -b:a <bitrate> staged.ext
+        → verify staged output is non-empty → atomic rename to out.ext; failures remove staged output
 Rust: history row records both source format and output codec/bitrate
 ```
 

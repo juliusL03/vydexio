@@ -70,7 +70,8 @@ Engine logs go to **stderr** only — stdout is protocol data (ADR-002).
 
 - `yt-dlp` — Unlicense. Use restricted to authorized content.
 - FFmpeg — **LGPL build** preferred (ADR-009); ship `LICENSE` texts and a build-provenance note. GPL builds
-  impose broader obligations; do not ship one without review.
+  impose broader obligations; do not ship one without review. The current notice/provenance is
+  `src-tauri/licenses/THIRD_PARTY_NOTICES.md`; no FFmpeg binary is bundled in private builds.
 - Python runtime inside the sidecar carries the PSF license; include notices in the bundle's `licenses/`.
 - App iconography and wordmark originate from the project's Figma file — owned by the project.
 

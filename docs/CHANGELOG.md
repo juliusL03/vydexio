@@ -3,6 +3,78 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 14 Account & License code complete (2026-12-19)
+
+### Added
+- Account & License screen (`src/routes/account-license/`): local/free plan card, guest profile, device rows, disabled
+  future Sign in / Activate rows with `Coming soon` badges and tooltip reasons, Pricing/Settings links, one-line
+  diagnostics copy, in-app third-party notices, and the verbatim assurance line from `3:940`.
+- `get_entitlement` Rust command, registered in `lib.rs`, returning the static local value
+  `{ free, local, maxConcurrent: 4, audioConversion: true, bulkActions: false }` from `Entitlement::default()`.
+- `account-model.ts` pure mapping for plan copy, truthful feature rows, OS display, and diagnostics formatting; unit
+  and route tests for entitlement mapping, disabled actions, zero-fetch/zero-extra-IPCs, links, clipboard, and notices.
+
+### Changed
+- Browser fixtures now expose `get_entitlement` and use the approved feature values in bootstrap.
+- Page spec accepts the bundled-notice dialog instead of a third `open_file` call: `open_file` stays media-only and the
+  page-load IPC allowlist remains `get_entitlement` + `get_app_info`.
+
+### Notes
+- Gates: `pnpm typecheck`, `pnpm lint`, `pnpm test` (172/172), `pnpm build`, `cargo fmt --check`,
+  `cargo clippy --all-targets -- -D warnings`, `cargo test` (49/49) green. A gallery timeout on the first parallel run
+  was load-related; the isolated full JS rerun passed.
+- Human pixel review of frame `3:940` and desktop profile → Account → Pricing E2E are still pending.
+- Pricing (`08-future-pricing`) remains the next separate page task.
+
+## [Unreleased] — Sprint 13 code complete (2026-12-19)
+
+### Added
+- `engine/vydexio_engine/convert.py`: shared explicit-argv FFmpeg runner for audio conversion and thumbnail
+  extraction; staged sibling outputs with atomic rename and cleanup on every failure path.
+- `thumbnail()` selects the first video stream (`-map 0:v:0`) so it extracts a frame from video or cover art from
+  tagged audio; unsupported image formats and missing FFmpeg fail with typed errors.
+- `src-tauri/licenses/THIRD_PARTY_NOTICES.md`, shipped via `tauri.conf.json`: FFmpeg 9.1 Homebrew GPL provenance,
+  LGPL-compatible codec matrix, yt-dlp, and Python notices. No FFmpeg binary is bundled.
+- Engine tests for codec/bitrate argv mapping, atomic output, failure cleanup, missing FFmpeg, timeout/launch errors,
+  thumbnail frame/cover-art argv, and RPC dispatch/error mapping.
+
+### Changed
+- `DownloadManager.convert()` returns `{ accepted: true }` to match the integration contract; `thumbnail()` delegates
+  to the shared helper and validates absolute input/output paths.
+- `_finalize()` removes a staged conversion output on failure while keeping the downloaded source intact.
+- Sprint plan, project status, `DATA_FLOW.md`, and `SECURITY.md` updated with Sprint 13 status and the ADR-009
+  distribution blocker.
+
+### Notes
+- Gates: `engine/.venv/bin/python -m pytest engine/tests` (69/69), `pnpm typecheck`, `pnpm lint`, `pnpm test`
+  (163/163), `pnpm build`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (48/48).
+- `./scripts/build-engine.sh` rebuilt and smoke-tested the staged engine used by `pnpm tauri dev`.
+- Manual desktop QA pending: real output per codec, tagged-audio cover art, and missing-FFmpeg behavior.
+- Distribution blocker: bundling a pinned LGPL FFmpeg remains blocked until ADR-009 is superseded.
+
+## [Unreleased] — Sprint 12 code complete (2026-12-19)
+
+### Added
+- Settings screen (`src/routes/settings/index.tsx`, `settings-model.ts`): Processing/Storage/Behavior/About groups,
+  concurrency + default quality/format selects, folder picker control, temp retention/clear, behavior toggles,
+  theme immediate-apply exception, dirty/save/reset model with `Cmd/Ctrl+S`, inline folder error, reset/clear temp
+  confirmations, and version/platform info.
+- Rust settings commands: `get_settings`, `update_settings` (validated patch + `settings:changed` emit),
+  `clear_temp_files` (app-managed cache only, reports freed bytes), `get_app_info`; registered in `lib.rs`.
+- Models/IPC/fixtures: `SettingsPatch`, `UpdateSettingsArgs`, `AppInfo`, `ClearTempResult`; browser fixture handlers for
+  new settings commands.
+- Unit tests for patch/dirty computation (`settings-model.test.ts`).
+
+### Changed
+- `choose_download_folder` now emits `settings:changed` after persistence.
+- `docs/architecture/INTEGRATION_CONTRACTS.md` already declared these settings commands; implementation now matches.
+
+### Notes
+- Gates: `pnpm typecheck`, `pnpm lint`, `pnpm test` (163/163), `pnpm build`, `cargo fmt --check`,
+  `cargo clippy --all-targets -- -D warnings`, `cargo test` (48/48) green.
+- Manual desktop QA pending: restart persistence, folder validation (unwritable/file/removed volume), real temp clear,
+  visual parity to `3:748`.
+
 ## [Unreleased] — Sprint 11 code core (2026-12-18)
 
 ### Added

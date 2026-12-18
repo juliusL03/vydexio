@@ -4,7 +4,10 @@ import threading
 from pathlib import Path
 from typing import Iterable
 
+import pytest
+
 from vydexio_engine.downloader import DownloadManager, _parse_progress
+from vydexio_engine.errors import EngineError
 
 
 class _FakeStdout:
@@ -226,3 +229,100 @@ def test_cancel_keeps_the_staging_dir_when_requested(tmp_path: Path) -> None:
     manager.cancel(job.job_id, delete_partial=False)
 
     assert (job.work_dir / "media.mp4").exists()
+
+
+def test_convert_dispatch_uses_the_injected_converter(tmp_path: Path) -> None:
+    source = tmp_path / "song.m4a"
+    source.write_bytes(b"source")
+    (tmp_path / "out").mkdir()
+    calls: list[tuple[Path, Path, str]] = []
+
+    def converter(input_path: Path, output_path: Path, target: str) -> None:
+        calls.append((input_path, output_path, target))
+        output_path.write_bytes(b"converted")
+
+    manager = _manager([], converter=converter)
+    result = manager.convert(
+        {
+            "jobId": "job-1",
+            "inputPath": str(source),
+            "outputDir": str(tmp_path / "out"),
+            "target": "mp3",
+        }
+    )
+
+    assert result == {"accepted": True}
+    assert calls == [(source, tmp_path / "out" / "song.mp3", "mp3")]
+    assert source.read_bytes() == b"source"
+
+
+def test_thumbnail_dispatch_uses_the_injected_thumbnailer(tmp_path: Path) -> None:
+    source = tmp_path / "song.mp3"
+    source.write_bytes(b"source")
+    destination = tmp_path / "covers" / "song.jpg"
+    calls: list[tuple[Path, Path, float]] = []
+
+    def thumbnailer(input_path: Path, output_path: Path, *, at_sec: float) -> None:
+        calls.append((input_path, output_path, at_sec))
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_bytes(b"jpg")
+
+    manager = _manager([], thumbnailer=thumbnailer)
+    result = manager.thumbnail(
+        {
+            "jobId": "job-1",
+            "inputPath": str(source),
+            "outputPath": str(destination),
+            "atSec": 2.25,
+        }
+    )
+
+    assert result == {"path": str(destination)}
+    assert calls == [(source, destination, 2.25)]
+
+
+def test_conversion_failure_keeps_the_source(tmp_path: Path) -> None:
+    (tmp_path / "out").mkdir()
+    (tmp_path / "tmp").mkdir()
+    manager = _manager([], popen=lambda command, **kwargs: _FakeProcess(command))
+    job = manager._prepare(_params(tmp_path, convertTo="mp3", outputName="Song.mp3"))
+    assert job.work_dir is not None
+    job.work_dir.mkdir()
+    source = job.work_dir / "media.m4a"
+    source.write_bytes(b"source")
+
+    def failing_converter(input_path: Path, output_path: Path, target: str) -> None:
+        output_path.write_bytes(b"partial")
+        raise EngineError("E_FFMPEG", "Conversion failed.")
+
+    manager._converter = failing_converter
+    with pytest.raises(EngineError) as caught:
+        manager._finalize(job)
+
+    assert caught.value.code == "E_FFMPEG"
+    assert source.read_bytes() == b"source"
+    assert not (job.work_dir / "converted.mp3").exists()
+    assert not (tmp_path / "out" / "Song.mp3").exists()
+
+
+def test_failed_conversion_removes_the_staging_dir(tmp_path: Path) -> None:
+    (tmp_path / "out").mkdir()
+    (tmp_path / "tmp").mkdir()
+    events: list[tuple[str, dict]] = []
+
+    def failing_converter(input_path: Path, output_path: Path, target: str) -> None:
+        output_path.write_bytes(b"partial")
+        raise EngineError("E_FFMPEG", "Conversion failed.")
+
+    manager = _manager(
+        events,
+        popen=lambda command, **kwargs: _FakeProcess(command),
+        converter=failing_converter,
+    )
+    job = manager._prepare(_params(tmp_path, convertTo="mp3", outputName="Song.mp3"))
+    manager._run(job)
+
+    assert not (tmp_path / "out" / ".vydexio-job-1").exists()
+    assert not (tmp_path / "out" / "Song.mp3").exists()
+    failed = [params for method, params in events if method == "job.failed"]
+    assert failed and failed[0]["code"] == "E_FFMPEG"
