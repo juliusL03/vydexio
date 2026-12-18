@@ -2,8 +2,8 @@
 
 > Update at the end of every milestone. Keep it short and current.
 
-**Last updated:** 2026-12-15
-**Phase:** **Sprint 10 code complete** (Download History, M7) · desktop manual QA pending · Sprint 11 next
+**Last updated:** 2026-12-18
+**Phase:** **Sprint 11 in progress** (Media Library, M7) · core library indexing/UI landed · manual QA pending
 
 ## Figma access
 

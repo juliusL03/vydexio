@@ -202,10 +202,20 @@ export interface BootstrapPayload {
 export interface ListLibraryArgs {
   query?: string;
   kind?: MediaFileKind;
-  sort?: "newest" | "oldest";
+  sort?: "newest" | "oldest" | "largest" | "name";
   view?: "grid" | "list";
   cursor?: string;
   limit?: number;
+}
+
+export interface LibraryRefreshResult {
+  scanned: number;
+  missing: number;
+}
+
+export interface LibraryFooterStats {
+  count: number;
+  totalBytes: number;
 }
 
 export interface ListHistoryArgs {

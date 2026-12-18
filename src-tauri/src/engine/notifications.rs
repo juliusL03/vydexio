@@ -165,8 +165,13 @@ fn handle_completed(app: &AppHandle, params: &Value) {
                 return;
             };
             let _ = db::record_history_for_download(&connection, &job, "completed");
+            let _ = db::index_completed_download(&connection, &job.id);
         };
         let _ = app.emit("download:updated", &job);
+        let _ = app.emit(
+            "library:changed",
+            serde_json::json!({ "reason": "completed" }),
+        );
     }
     let _ = app.emit(
         "download:completed",

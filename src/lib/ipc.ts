@@ -20,7 +20,9 @@ import {
 import type {
   AnalyzeArgs,
   AppError,
+  LibraryFooterStats,
   LibraryItem,
+  LibraryRefreshResult,
   ListLibraryArgs,
   Page,
   Settings,
@@ -76,11 +78,18 @@ function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
       return overview.bootstrap as T;
     case "list_library": {
       const request = (args ?? {}) as ListLibraryArgs;
-      const items = request.query
-        ? overview.recents.filter((item) =>
-            item.title.toLowerCase().includes(request.query?.toLowerCase() ?? ""),
-          )
-        : overview.recents;
+      let items = [...overview.recents];
+      if (request.query) {
+        const q = request.query.toLowerCase();
+        items = items.filter((item) => item.title.toLowerCase().includes(q));
+      }
+      if (request.kind) {
+        items = items.filter((item) => item.mediaKind === request.kind);
+      }
+      if (request.sort === "oldest") items.sort((a, b) => a.addedAt - b.addedAt);
+      else if (request.sort === "largest") items.sort((a, b) => (b.sizeBytes ?? 0) - (a.sizeBytes ?? 0));
+      else if (request.sort === "name") items.sort((a, b) => a.title.localeCompare(b.title));
+      else items.sort((a, b) => b.addedAt - a.addedAt);
       const limit = request.limit ?? 50;
       const page: Page<LibraryItem> = {
         items: items.slice(0, limit),
@@ -88,6 +97,18 @@ function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
       };
       return page as T;
     }
+    case "library_refresh":
+      return { scanned: overview.recents.length, missing: 0 } satisfies LibraryRefreshResult as T;
+    case "library_stats": {
+      const visible = overview.recents.filter((i) => !i.missing);
+      return {
+        count: visible.length,
+        totalBytes: visible.reduce((n, i) => n + (i.sizeBytes ?? 0), 0),
+      } satisfies LibraryFooterStats as T;
+    }
+    case "remove_library_item":
+    case "delete_library_file":
+      return { ok: true } as T;
     case "list_history":
       return fixtureHistory(args ?? {}) as T;
     case "remove_history_entry":

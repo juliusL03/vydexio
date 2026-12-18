@@ -117,6 +117,10 @@ pub fn run() {
             commands::remove_history_entry,
             commands::clear_history,
             commands::list_library,
+            commands::library_refresh,
+            commands::library_stats,
+            commands::remove_library_item,
+            commands::delete_library_file,
             commands::open_file,
             commands::reveal_in_folder,
         ])

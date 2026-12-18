@@ -12,8 +12,8 @@ use crate::db;
 use crate::error::{AppError, ErrorCode};
 use crate::models::{
     AnalyzeArgs, AnalyzeResult, BootstrapPayload, DownloadJob, Entitlement, HistoryEntry, IdArgs,
-    LibraryItem, ListHistoryArgs, ListLibraryArgs, MediaKind, Page, PathArgs, Settings,
-    StartDownloadArgs,
+    LibraryFooterStats, LibraryItem, LibraryRefreshResult, ListHistoryArgs, ListLibraryArgs,
+    MediaKind, Page, PathArgs, Settings, StartDownloadArgs,
 };
 use crate::settings;
 use crate::state::AppState;
@@ -36,6 +36,7 @@ pub async fn app_bootstrap(
             .db
             .lock()
             .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        let _ = db::refresh_library(&connection, &settings.download_folder);
         (
             storage::collect(&connection, &download_folder, &temp_folder, &state.data_dir)?,
             db::download_stats(&connection)?,
@@ -657,6 +658,128 @@ pub async fn list_library(
         .lock()
         .map_err(|_| AppError::internal("The database lock is poisoned."))?;
     db::list_library(&connection, &args)
+}
+
+#[tauri::command]
+pub async fn library_refresh(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LibraryRefreshResult, AppError> {
+    let settings = settings::load(&app)?;
+    let (scanned, missing) = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::refresh_library(&connection, &settings.download_folder)?
+    };
+    let _ = tauri::Emitter::emit(
+        &app,
+        "library:changed",
+        serde_json::json!({ "reason": "refresh" }),
+    );
+    Ok(LibraryRefreshResult { scanned, missing })
+}
+
+#[tauri::command]
+pub async fn library_stats(state: State<'_, AppState>) -> Result<LibraryFooterStats, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    let (count, total_bytes) = db::library_footer_stats(&connection)?;
+    Ok(LibraryFooterStats { count, total_bytes })
+}
+
+#[tauri::command]
+pub async fn remove_library_item(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<serde_json::Value, AppError> {
+    {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::remove_library_item(&connection, &args.id)?;
+    }
+    let _ = tauri::Emitter::emit(
+        &app,
+        "library:changed",
+        serde_json::json!({ "reason": "remove" }),
+    );
+    Ok(serde_json::json!({ "ok": true }))
+}
+
+#[tauri::command]
+pub async fn delete_library_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<serde_json::Value, AppError> {
+    let settings = settings::load(&app)?;
+    let download_root = PathBuf::from(&settings.download_folder);
+    let item = {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::get_library_item(&connection, &args.id)?
+            .ok_or_else(|| AppError::not_found("That library item no longer exists."))?
+    };
+
+    if item.missing {
+        return Err(AppError::not_found(
+            "That file is already missing from disk.",
+        ));
+    }
+
+    let path = PathBuf::from(&item.path);
+    let canonical = match path.canonicalize() {
+        Ok(p) => p,
+        Err(_) => {
+            let connection = state
+                .db
+                .lock()
+                .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+            db::mark_library_missing(&connection, &item.id)?;
+            let _ = tauri::Emitter::emit(
+                &app,
+                "library:changed",
+                serde_json::json!({ "reason": "missing" }),
+            );
+            return Err(AppError::not_found("That file is missing from disk."));
+        }
+    };
+
+    let root_canonical = download_root
+        .canonicalize()
+        .unwrap_or_else(|_| download_root.clone());
+    if !contains(&root_canonical, &canonical) && canonical != root_canonical {
+        return Err(AppError::path_invalid(
+            "That path is outside the Vydexio media folder.",
+        ));
+    }
+
+    trash::delete(&canonical).map_err(|error| {
+        AppError::new(ErrorCode::Permission, "Could not move the file to trash.")
+            .with_detail(error.to_string())
+    })?;
+
+    {
+        let connection = state
+            .db
+            .lock()
+            .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+        db::remove_library_item(&connection, &args.id)?;
+    }
+    let _ = tauri::Emitter::emit(
+        &app,
+        "library:changed",
+        serde_json::json!({ "reason": "deleted" }),
+    );
+    Ok(serde_json::json!({ "ok": true }))
 }
 
 #[tauri::command]

@@ -437,3 +437,17 @@ pub struct PathArgs {
 pub struct IdArgs {
     pub id: String,
 }
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryRefreshResult {
+    pub scanned: u64,
+    pub missing: u64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryFooterStats {
+    pub count: u64,
+    pub total_bytes: u64,
+}

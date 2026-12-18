@@ -3,6 +3,30 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 11 code core (2026-12-18)
+
+### Added
+- Media Library screen (`src/routes/media-library/index.tsx`): grid/list views (persisted), debounced title search,
+  kind filter, sort (newest/oldest/largest/name), cursor "Load more", refresh action, preview dialog (video/audio/image),
+  delete-to-trash confirmation, missing-file state with "Remove from library", footer count + total size.
+- Rust library commands: `library_refresh`, `library_stats`, `remove_library_item`, `delete_library_file`; registered in
+  `lib.rs`. `delete_library_file` validates path under download root and moves file to OS trash (`trash` crate).
+- DB library helpers: cursor pagination for name/largest sorts, `index_completed_download`, `refresh_library`,
+  `get_library_item`, `remove_library_item`, `mark_library_missing`, `library_footer_stats`; DB test for index/refresh/
+  missing/remove/stats/name sort.
+- TS/IPC: `LibraryRefreshResult`/`LibraryFooterStats` types, `list_library` sort options extended, fixture handlers for
+  library refresh/stats/remove/delete.
+
+### Changed
+- Completed download notifications now index into `library_items` and emit `library:changed` (`engine/notifications.rs`).
+- `app_bootstrap` performs a best-effort library refresh on startup (marks missing files, imports completed downloads).
+
+### Notes
+- Gates: `pnpm typecheck`, `pnpm lint`, `pnpm test` (159/159), `cargo fmt --check`, `cargo clippy -D warnings`,
+  `cargo test` (48/48) green.
+- Manual desktop QA pending (real file open/reveal/trash, startup refresh, preview for local assets).
+- Not yet implemented: download-folder scan for unrelated media files, "Show in History" action, keyboard shortcuts.
+
 ## [Unreleased] — Sprint 10 code complete (2026-12-15)
 
 ### Added

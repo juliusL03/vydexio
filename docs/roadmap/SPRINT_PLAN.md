@@ -375,18 +375,19 @@ open/reveal behave correctly for real/missing files.
 
 ---
 
-### Sprint 11 — Library (M7)
+### Sprint 11 — Library (M7) — **IN PROGRESS (code core landed)**
 
 **Goal:** index real local files honestly.
 
-- [ ] `library_items` indexing on completion + startup scan
-- [ ] Grid/list, search, kind filter, sort, persisted view
-- [ ] Missing-file detection (`missing_at`) with disabled actions
-- [ ] Trash-based delete with confirm; reveal; open; preview overlay
-- [ ] Footer stats (count, bytes, folder)
+- [x] `library_items` indexing on completion + startup refresh (marks missing / imports completed downloads)
+- [x] Grid/list, search, kind filter, sort (newest/oldest/largest/name), persisted view
+- [x] Missing-file detection (`missing_at`) with disabled actions + "Remove from library"
+- [x] Trash-based delete with confirm; reveal; open; preview overlay (video/audio/image)
+- [x] Footer stats (count, bytes)
 
-**Exit:** deleting a file outside the app marks it missing, not gone; delete uses OS trash on both platforms.
-**Risk:** preview codec support — fall back to "Open in default app" rather than broken playback.
+**Notes:** refresh indexes completed downloads from DB and marks missing files on startup/refresh; it does not yet scan the download folder for unrelated media files. Delete moves to OS trash via `trash` crate and removes the row only after success. Preview uses asset URLs; unsupported playback falls back to "Open in default app". Pagination via cursor "Load more".
+
+**Exit (code, partial):** library commands/UI wired; DB test covers indexing/refresh/missing/remove/stats/name sort; gates green. **Remaining:** manual QA on real files, folder display in footer, "Show in History"/keyboard shortcuts polish, folder scan for non-download files (if desired).
 
 ---
 

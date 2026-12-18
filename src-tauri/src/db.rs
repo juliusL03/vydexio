@@ -878,14 +878,27 @@ fn parse_cursor(cursor: &str) -> Option<(i64, String)> {
     Some((added_at.parse().ok()?, id.to_string()))
 }
 
-/// Newest-first (default) or oldest-first cursor page. `limit + 1` rows are
-/// fetched so the presence of another page is known without a second query.
+fn parse_largest_cursor(cursor: &str) -> Option<(i64, i64, String)> {
+    let mut parts = cursor.splitn(3, ':');
+    let size = parts.next()?.parse().ok()?;
+    let added_at = parts.next()?.parse().ok()?;
+    let id = parts.next()?.to_string();
+    Some((size, added_at, id))
+}
+
+fn parse_name_cursor(cursor: &str) -> Option<(String, String)> {
+    let (name, id) = cursor.split_once('\0')?;
+    Some((name.to_string(), id.to_string()))
+}
+
+/// Cursor page. `limit + 1` rows are fetched so the presence of another page
+/// is known without a second query.
 pub fn list_library(
     connection: &Connection,
     args: &ListLibraryArgs,
 ) -> Result<Page<LibraryItem>, AppError> {
     let limit = args.limit.unwrap_or(50).clamp(1, 100) as usize;
-    let ascending = args.sort.as_deref() == Some("oldest");
+    let sort = args.sort.as_deref().unwrap_or("newest");
     let (filter, filter_values) = filter_clause(args);
 
     let total: i64 = connection.query_row(
@@ -896,24 +909,60 @@ pub fn list_library(
 
     let mut page_values = filter_values;
     let mut cursor_clause = String::new();
-    if let Some((added_at, id)) = args.cursor.as_deref().and_then(parse_cursor) {
+    let (order_sql, cursor_sql) = match sort {
+        "oldest" => (
+            "ORDER BY added_at ASC, id ASC".to_string(),
+            Some(("added_at", ">", false)),
+        ),
+        "largest" => (
+            "ORDER BY COALESCE(size_bytes, -1) DESC, added_at DESC, id DESC".to_string(),
+            None,
+        ),
+        "name" => ("ORDER BY lower(title) ASC, id ASC".to_string(), None),
+        _ => (
+            "ORDER BY added_at DESC, id DESC".to_string(),
+            Some(("added_at", "<", false)),
+        ),
+    };
+
+    if let Some((field, op, _)) = cursor_sql
+        && let Some((added_at, id)) = args.cursor.as_deref().and_then(parse_cursor)
+    {
         cursor_clause = format!(
-            "{} (added_at, id) {} (?, ?)",
-            if filter.is_empty() { "WHERE" } else { "AND" },
-            if ascending { ">" } else { "<" }
+            "{} ({field}, id) {op} (?, ?)",
+            if filter.is_empty() { "WHERE" } else { "AND" }
         );
         page_values.push(Value::Integer(added_at));
         page_values.push(Value::Text(id));
+    } else if sort == "largest"
+        && let Some((size, added_at, id)) = args.cursor.as_deref().and_then(parse_largest_cursor)
+    {
+        cursor_clause = format!(
+            "{} (COALESCE(size_bytes, -1), added_at, id) < (?, ?, ?)",
+            if filter.is_empty() { "WHERE" } else { "AND" }
+        );
+        page_values.push(Value::Integer(size));
+        page_values.push(Value::Integer(added_at));
+        page_values.push(Value::Text(id));
+    } else if sort == "name"
+        && let Some((name, id)) = args.cursor.as_deref().and_then(parse_name_cursor)
+    {
+        cursor_clause = format!(
+            "{} (lower(title), id) > (?, ?)",
+            if filter.is_empty() { "WHERE" } else { "AND" }
+        );
+        page_values.push(Value::Text(name));
+        page_values.push(Value::Text(id));
     }
+
     page_values.push(Value::Integer((limit + 1) as i64));
 
-    let direction = if ascending { "ASC" } else { "DESC" };
     let sql = format!(
         "SELECT id, path, title, media_kind, container, size_bytes, duration_sec,
                 width, height, thumbnail_path, added_at, missing_at
          FROM library_items
          {filter} {cursor_clause}
-         ORDER BY added_at {direction}, id {direction}
+         {order_sql}
          LIMIT ?"
     );
 
@@ -923,9 +972,16 @@ pub fn list_library(
 
     let next_cursor = if items.len() > limit {
         items.truncate(limit);
-        items
-            .last()
-            .map(|item| format!("{}:{}", item.added_at, item.id))
+        items.last().map(|item| match sort {
+            "largest" => format!(
+                "{}:{}:{}",
+                item.size_bytes.unwrap_or(0) as i64,
+                item.added_at,
+                item.id
+            ),
+            "name" => format!("{}\0{}", item.title.to_lowercase(), item.id),
+            _ => format!("{}:{}", item.added_at, item.id),
+        })
     } else {
         None
     };
@@ -935,6 +991,130 @@ pub fn list_library(
         next_cursor,
         total: total.max(0) as u64,
     })
+}
+
+pub fn index_completed_download(connection: &Connection, job_id: &str) -> Result<(), AppError> {
+    let now = now_ms();
+    connection.execute(
+        "INSERT INTO library_items (
+           id, download_id, path, title, media_kind, container, size_bytes, duration_sec, added_at, last_seen_at, missing_at
+         )
+         SELECT
+           'lib:' || d.id,
+           d.id,
+           d.file_path,
+           d.title,
+           d.media_kind,
+           d.container,
+           COALESCE(d.file_size_bytes, d.total_bytes),
+           d.duration_sec,
+           COALESCE(d.completed_at, ?2),
+           ?2,
+           NULL
+         FROM downloads d
+         WHERE d.id = ?1 AND d.file_path IS NOT NULL AND d.status = 'completed'
+         ON CONFLICT(path) DO UPDATE SET
+           download_id = excluded.download_id,
+           title = excluded.title,
+           media_kind = excluded.media_kind,
+           container = excluded.container,
+           size_bytes = excluded.size_bytes,
+           duration_sec = COALESCE(excluded.duration_sec, library_items.duration_sec),
+           last_seen_at = excluded.last_seen_at,
+           missing_at = NULL",
+        rusqlite::params![job_id, now],
+    )?;
+    Ok(())
+}
+
+pub fn refresh_library(
+    connection: &Connection,
+    _download_folder: &str,
+) -> Result<(u64, u64), AppError> {
+    let now = now_ms();
+    let mut statement = connection.prepare("SELECT id, path, missing_at FROM library_items")?;
+    let rows = statement.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, Option<i64>>(2)?,
+        ))
+    })?;
+    let mut scanned = 0u64;
+    let mut missing = 0u64;
+    for row in rows {
+        let (id, path, missing_at) = row?;
+        scanned += 1;
+        let exists = std::path::Path::new(&path).exists();
+        if exists {
+            connection.execute(
+                "UPDATE library_items SET last_seen_at = ?2, missing_at = NULL WHERE id = ?1",
+                rusqlite::params![id, now],
+            )?;
+        } else {
+            missing += 1;
+            if missing_at.is_none() {
+                connection.execute(
+                    "UPDATE library_items SET missing_at = ?2 WHERE id = ?1",
+                    rusqlite::params![id, now],
+                )?;
+            }
+        }
+    }
+
+    // Index completed downloads that are not in library yet.
+    connection.execute(
+        "INSERT OR IGNORE INTO library_items (
+           id, download_id, path, title, media_kind, container, size_bytes, duration_sec, added_at, last_seen_at, missing_at
+         )
+         SELECT
+           'lib:' || d.id, d.id, d.file_path, d.title, d.media_kind, d.container,
+           COALESCE(d.file_size_bytes, d.total_bytes), d.duration_sec,
+           COALESCE(d.completed_at, d.updated_at), ?1, NULL
+         FROM downloads d
+         WHERE d.status = 'completed' AND d.file_path IS NOT NULL",
+        rusqlite::params![now],
+    )?;
+
+    Ok((scanned, missing))
+}
+
+pub fn get_library_item(
+    connection: &Connection,
+    id: &str,
+) -> Result<Option<LibraryItem>, AppError> {
+    let mut statement = connection.prepare(
+        "SELECT id, path, title, media_kind, container, size_bytes, duration_sec,
+                width, height, thumbnail_path, added_at, missing_at
+         FROM library_items WHERE id = ?1",
+    )?;
+    let mut rows = statement.query_map([id], row_to_library)?;
+    match rows.next() {
+        Some(row) => Ok(Some(row?)),
+        None => Ok(None),
+    }
+}
+
+pub fn remove_library_item(connection: &Connection, id: &str) -> Result<bool, AppError> {
+    let changed = connection.execute("DELETE FROM library_items WHERE id = ?1", [id])?;
+    Ok(changed > 0)
+}
+
+pub fn mark_library_missing(connection: &Connection, id: &str) -> Result<(), AppError> {
+    connection.execute(
+        "UPDATE library_items SET missing_at = ?2 WHERE id = ?1 AND missing_at IS NULL",
+        rusqlite::params![id, now_ms()],
+    )?;
+    Ok(())
+}
+
+pub fn library_footer_stats(connection: &Connection) -> Result<(u64, u64), AppError> {
+    let (count, bytes): (i64, i64) = connection.query_row(
+        "SELECT COUNT(*), COALESCE(SUM(COALESCE(size_bytes, 0)), 0) FROM library_items WHERE missing_at IS NULL",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok((count.max(0) as u64, bytes.max(0) as u64))
 }
 
 #[cfg(test)]
@@ -1501,5 +1681,56 @@ mod tests {
         assert_eq!(removed, 2);
         let page = list_history(&connection, &ListHistoryArgs::default()).unwrap();
         assert_eq!(page.total, 0);
+    }
+
+    #[test]
+    fn library_index_refresh_missing_and_sort() {
+        let connection = migrated();
+        // seed a completed download
+        connection
+            .execute(
+                "INSERT INTO downloads
+                   (id, source_url, title, media_kind, container, output_name, status, progress, attempt, is_resumable, created_at, updated_at, completed_at, file_path, file_size_bytes)
+                 VALUES ('d1','https://example.com/v.mp4','Video One','video','mp4','one.mp4','completed',1.0,1,1,100,200,200,'/tmp/does-not-exist-vydexio-one.mp4',2048)",
+                [],
+            )
+            .unwrap();
+        index_completed_download(&connection, "d1").unwrap();
+
+        let page = list_library(&connection, &ListLibraryArgs::default()).unwrap();
+        assert_eq!(page.total, 1);
+        assert_eq!(page.items[0].title, "Video One");
+        assert!(!page.items[0].missing);
+
+        let (scanned, missing) = refresh_library(&connection, "/tmp").unwrap();
+        assert_eq!(scanned, 1);
+        assert_eq!(missing, 1);
+
+        let page = list_library(&connection, &ListLibraryArgs::default()).unwrap();
+        assert!(page.items[0].missing);
+
+        // missing excluded from footer stats
+        let (count, bytes) = library_footer_stats(&connection).unwrap();
+        assert_eq!(count, 0);
+        assert_eq!(bytes, 0);
+
+        // remove row
+        assert!(remove_library_item(&connection, "lib:d1").unwrap());
+        let page = list_library(&connection, &ListLibraryArgs::default()).unwrap();
+        assert_eq!(page.total, 0);
+
+        // sort by name
+        insert_library(&connection, "b", "Zulu", 100, false);
+        insert_library(&connection, "a", "alpha", 200, false);
+        let by_name = list_library(
+            &connection,
+            &ListLibraryArgs {
+                sort: Some("name".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(by_name.items[0].title, "alpha");
+        assert_eq!(by_name.items[1].title, "Zulu");
     }
 }
