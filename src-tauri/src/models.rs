@@ -308,6 +308,9 @@ pub struct DownloadJob {
     pub quality_label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub container: Option<String>,
+    /// Requested audio conversion target; internal only, not sent over IPC.
+    #[serde(skip)]
+    pub convert_to: Option<String>,
     pub status: String,
     pub progress: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -342,6 +345,31 @@ pub struct BootstrapPayload {
     pub storage: StorageStats,
     pub stats: DownloadStats,
     pub first_run: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryEntry {
+    pub id: String,
+    pub title: String,
+    pub source_url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_site: Option<String>,
+    pub media_kind: MediaKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality_label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub container: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_size_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_sec: Option<f64>,
+    pub outcome: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<ErrorCode>,
+    pub occurred_at: i64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -383,6 +411,17 @@ pub struct ListLibraryArgs {
     pub kind: Option<String>,
     pub sort: Option<String>,
     pub view: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ListHistoryArgs {
+    pub query: Option<String>,
+    pub kind: Option<String>,
+    pub outcome: Option<String>,
+    pub sort: Option<String>,
     pub cursor: Option<String>,
     pub limit: Option<u32>,
 }

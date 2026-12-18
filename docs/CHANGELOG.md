@@ -3,6 +3,32 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Sprint 10 code complete (2026-12-15)
+
+### Added
+- Download History screen (`src/routes/download-history/index.tsx`): search (250ms debounce), kind/outcome filters,
+  newest/oldest/largest sort, cursor-paged table rows, outcome badges, per-row actions (open/reveal/copy source/remove),
+  footer count + load more, distinct never/no-matches empty states, and clear-history confirmation dialog stating files
+  are not deleted.
+- Rust history commands/models: `list_history`, `remove_history_entry`, `clear_history` (`commands.rs`, `lib.rs`,
+  `models.rs` `HistoryEntry`/`ListHistoryArgs`).
+- DB history helpers in `db.rs`: `insert_history_entry`, `record_history_for_download` (idempotent per job/outcome),
+  `list_history` (cursor pagination, SQL `LIKE ... ESCAPE '\\'` search over title/source site/file path, kind/outcome
+  filters, sort), `remove_history_entry`, `clear_history`, `record_restriction`; added DB test covering search escaping,
+  filters, sort, cursor pagination, remove and clear.
+- Browser fixtures/IPC routing for history commands (`src/lib/fixtures.ts`, `src/lib/ipc.ts`, `src/types/ipc.ts`).
+
+### Changed
+- Engine terminal notifications now record history rows for completed/failed/canceled jobs (`engine/notifications.rs`).
+- `analyze_url` records a restricted history row when the engine returns a restricted analyze result (`commands.rs`).
+
+### Notes
+- Verified: `pnpm format:check`; `pnpm typecheck`; `pnpm lint` (zero warnings); `pnpm test` **159/159**;
+  `pnpm build` green; `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; `cargo test` **46/46**;
+  `engine/.venv/bin/python -m pytest engine/tests` **47/47**.
+- Manual desktop QA still pending: 1,000-row paging behavior in the real app, real rows after engine runs, and
+  open/reveal behavior against real/missing files.
+
 ## [Unreleased] — Sprint 9 code complete (2026-12-15)
 
 ### Added

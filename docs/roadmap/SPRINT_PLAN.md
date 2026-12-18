@@ -354,18 +354,24 @@ mid-download recovers; 10-job event storm loses no final state; non-`Accept-Rang
 
 ---
 
-### Sprint 10 — History (M7)
+### Sprint 10 — History (M7) — **CODE COMPLETE 2026-12-15 (manual QA pending)**
 
 **Goal:** durable, searchable record.
 
-- [ ] `history` table writes on completion/failure/cancel/restriction
-- [ ] Cursor pagination + `LIKE` escaping + sort (newest/oldest/largest)
-- [ ] Search, kind filter, outcome filter; `never` vs `no-matches` states
-- [ ] Remove entry / clear history (files untouched, copy says so)
-- [ ] Footer count + Load more
+- [x] `history` table writes on completion/failure/cancel/restriction
+- [x] Cursor pagination + `LIKE` escaping + sort (newest/oldest/largest)
+- [x] Search, kind filter, outcome filter; `never` vs `no-matches` states
+- [x] Remove entry / clear history (files untouched, copy says so)
+- [x] Footer count + Load more
 
-**Exit:** 1 000-row dataset pages without duplicates; history removal leaves files intact.
-**Risk:** search semantics — decide "title + site + filename" now, not later.
+**Notes:** search matches title, source site, and file path (includes file name) via SQL `LIKE ... ESCAPE '\\'`.
+History rows are idempotent per job/outcome (`h:{jobId}:{outcome}`); restriction rows are recorded when analyze
+returns a restricted result. Remove/clear deletes only history rows.
+
+**Exit (code):** history commands/UI wired; DB test covers escaping/filter/sort/cursor/remove/clear; gates green.
+**Pending manual QA:** 1,000-row dataset pages without duplicates in the real app; real engine outcomes appear as rows;
+open/reveal behave correctly for real/missing files.
+**Risk:** search semantics — decided (title + site + file path/name).
 
 ---
 

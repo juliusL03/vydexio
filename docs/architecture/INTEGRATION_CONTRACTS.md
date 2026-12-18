@@ -228,9 +228,10 @@ Rust rejects (and kills) the engine on token mismatch, protocol mismatch, or no 
 `download` accepts `outputDir` and `tempDir` as absolute, existing directories. The engine stages into a hidden
 `.vydexio-<jobId>` directory inside `outputDir` (yt-dlp writes `media.%(ext)s` there), fsyncs the payload, and only
 then renames it to the collision-free `outputName`. A cancel or failure removes the staging directory unless
-`deletePartial` is false. `formatId` is passed to yt-dlp as `-f` when present; `convertTo` selects the audio target
-(`m4a-256`, `mp3-320`, `opus-160`, `flac`) and triggers the FFmpeg conversion step. `mediaKind` is advisory (progress
-copy only).
+`deletePartial` is false. `formatId` is passed to yt-dlp as `-f` when present; for a video download the selector also
+prefers that format when it carries audio, otherwise merges it with the best audio and falls back to a complete `best`
+file. `convertTo` selects the audio target (`m4a`, `mp3`, `opus`, `flac`) and triggers the FFmpeg conversion step.
+`mediaKind` decides whether the video audio-merge selector applies.
 
 Unknown methods are rejected with `-32601`; unknown params are rejected with `-32602`, not ignored.
 

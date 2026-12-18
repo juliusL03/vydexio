@@ -3,7 +3,7 @@
 > Update at the end of every milestone. Keep it short and current.
 
 **Last updated:** 2026-12-15
-**Phase:** **Sprint 9 code complete** (Download Queue, M6) · desktop manual QA pending · Sprint 10 next
+**Phase:** **Sprint 10 code complete** (Download History, M7) · desktop manual QA pending · Sprint 11 next
 
 ## Figma access
 
@@ -105,6 +105,17 @@ keyboard shortcuts; it patches TanStack Query cache from Tauri events with local
 (typecheck/lint/test/build, cargo fmt/clippy/test, pytest). **Manual desktop QA still pending:** real engine
 pause/resume/cancel/retry flow, restart-mid-download recovery, event-storm (10 jobs) final-state integrity, and
 non-resumable server showing “Restart” (not “Resume”).
+
+**Milestone 7 — Sprint 10 code complete (2026-12-15).** Download History is implemented as a durable, queryable record.
+Rust writes `history` rows on terminal download outcomes (completed/failed/canceled) and on restricted analyze results;
+rows are idempotent per job/outcome. `list_history` provides cursor pagination (`(occurred_at,id)` / largest-key cursor)
+with SQL `LIKE ... ESCAPE '\\'` search across title, source site, and file path, plus kind/outcome filters and
+newest/oldest/largest sort. `remove_history_entry` and `clear_history` delete only history rows (files untouched).
+The History page (`3:2790`) renders search, sort, kind/outcome filters, table rows with outcome badges/actions, footer
+count + load more, and distinct never/no-matches empty states; clear-history uses a confirmation dialog that states files
+are not deleted. Gates pass (typecheck/lint/test/build, cargo fmt/clippy/test, pytest). **Manual desktop QA still
+pending:** 1,000-row paging/scroll behavior in the real app, real completed/failed/canceled/restricted rows appearing
+after engine runs, and copy/open/reveal behavior against real files.
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
@@ -288,8 +299,7 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 | 7 | `3:1334` shield is drawn at 28px but uses the shared 32px icon size | 4px visual difference on the workspace card | Design review |
 | 8 | New Download 1280/1024 layout and keyboard-only pass not manually exercised | Save card is `w-full` below 1280; native controls implemented but unverified by hand | Sprint 15 hardening |
 | 9 | Conversion failure removes the staged source (no fallback file) | A failed MP3/M4A/Opus/FLAC conversion loses the download; revisit in Sprint 10 conversion work | Sprint 10 |
-| 10 | Video-only formats are not merged with audio | The UI marks them “No audio”; choose a progressive format or wait for merge support | Sprint 10 |
-| 11 | macOS `.dmg` resource layout not yet built | `bundle.resources` is validated by `cargo` and exercised by Windows CI; the first macOS release bundle is Sprint 17 | Sprint 17 |
+| 10 | macOS `.dmg` resource layout not yet built | `bundle.resources` is validated by `cargo` and exercised by Windows CI; the first macOS release bundle is Sprint 17 | Sprint 17 |
 
 ## Known limitations of the audit
 

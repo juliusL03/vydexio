@@ -208,6 +208,15 @@ export interface ListLibraryArgs {
   limit?: number;
 }
 
+export interface ListHistoryArgs {
+  query?: string;
+  kind?: MediaKind;
+  outcome?: "completed" | "failed" | "canceled" | "restricted";
+  sort?: "newest" | "oldest" | "largest";
+  cursor?: string;
+  limit?: number;
+}
+
 export interface PathArgs {
   path: string;
 }

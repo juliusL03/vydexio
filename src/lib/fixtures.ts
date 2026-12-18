@@ -5,8 +5,11 @@ import type {
   BootstrapPayload,
   DownloadJob,
   ErrorCode,
+  HistoryEntry,
   LibraryItem,
+  ListHistoryArgs,
   MediaFormat,
+  Page,
   Settings,
   StartDownloadArgs,
   StorageStats,
@@ -139,7 +142,7 @@ const VIDEO_FORMATS: MediaFormat[] = [
   },
   {
     id: "v-1080-noaudio",
-    label: "1080p · MP4 · H.264 · no audio",
+    label: "1080p · MP4 · H.264",
     container: "mp4",
     width: 1920,
     height: 1080,
@@ -386,6 +389,70 @@ export async function fixtureAnalyze(url: string): Promise<AnalyzeResult> {
 let fixtureDownloads: DownloadJob[] = [];
 let fixtureSequence = 0;
 
+let fixtureHistoryEntries: HistoryEntry[] = [
+  {
+    id: "h-1",
+    title: "Alpine escape — Official film",
+    sourceUrl: "https://media.example.org/alpine-escape.mp4",
+    sourceSite: "media.example.org",
+    mediaKind: "video",
+    qualityLabel: "1080p · MP4",
+    container: "mp4",
+    filePath: "~/Downloads/VYDEXIO/Alpine escape — Official film.mp4",
+    fileSizeBytes: 248_000_000,
+    durationSec: 214,
+    outcome: "completed",
+    occurredAt: Date.now() - 1000 * 60 * 15,
+  },
+  {
+    id: "h-2",
+    title: "Designing with sound",
+    sourceUrl: "https://media.example.org/designing-with-sound.mp3",
+    sourceSite: "media.example.org",
+    mediaKind: "audio",
+    qualityLabel: "MP3 · 320 kbps",
+    container: "mp3",
+    filePath: "~/Downloads/VYDEXIO/Designing with sound.mp3",
+    fileSizeBytes: 10_900_000,
+    durationSec: 272,
+    outcome: "completed",
+    occurredAt: Date.now() - 1000 * 60 * 60 * 3,
+  },
+  {
+    id: "h-3",
+    title: "Night drive — Timelapse",
+    sourceUrl: "https://media.example.org/night-drive.mp4",
+    sourceSite: "media.example.org",
+    mediaKind: "video",
+    qualityLabel: "1080p · MP4",
+    container: "mp4",
+    outcome: "failed",
+    errorCode: "E_NETWORK",
+    occurredAt: Date.now() - 1000 * 60 * 60 * 26,
+  },
+  {
+    id: "h-4",
+    title: "Ocean currents — Field notes",
+    sourceUrl: "https://media.example.org/ocean.webm",
+    sourceSite: "media.example.org",
+    mediaKind: "video",
+    qualityLabel: "720p · WebM",
+    container: "webm",
+    outcome: "canceled",
+    occurredAt: Date.now() - 1000 * 60 * 60 * 48,
+  },
+  {
+    id: "h-5",
+    title: "Restricted lecture",
+    sourceUrl: "https://media.example.org/restricted",
+    sourceSite: "media.example.org",
+    mediaKind: "video",
+    outcome: "restricted",
+    errorCode: "E_AUTH_REQUIRED",
+    occurredAt: Date.now() - 1000 * 60 * 60 * 72,
+  },
+];
+
 /** Clears fixture queue state between tests. */
 export function resetFixtures(): void {
   fixtureDownloads = [];
@@ -629,4 +696,43 @@ export function fixtureRemoveDownload(id: string): { ok: true } {
 
 export function fixtureChooseFolder(settings: Settings): Settings {
   return { ...settings };
+}
+
+export function fixtureHistory(args: ListHistoryArgs = {}): Page<HistoryEntry> {
+  const query = args.query?.trim().toLowerCase();
+  let items = [...fixtureHistoryEntries];
+  if (args.kind) items = items.filter((i) => i.mediaKind === args.kind);
+  if (args.outcome) items = items.filter((i) => i.outcome === args.outcome);
+  if (query) {
+    items = items.filter(
+      (i) =>
+        i.title.toLowerCase().includes(query) ||
+        (i.sourceSite ?? "").toLowerCase().includes(query) ||
+        (i.filePath ?? "").toLowerCase().includes(query),
+    );
+  }
+  if (args.sort === "oldest")
+    items.sort((a, b) => a.occurredAt - b.occurredAt || a.id.localeCompare(b.id));
+  else if (args.sort === "largest")
+    items.sort(
+      (a, b) => (b.fileSizeBytes ?? -1) - (a.fileSizeBytes ?? -1) || b.occurredAt - a.occurredAt,
+    );
+  else items.sort((a, b) => b.occurredAt - a.occurredAt || b.id.localeCompare(a.id));
+
+  const limit = args.limit ?? 50;
+  const page = items.slice(0, limit);
+  const result: Page<HistoryEntry> = { items: page, total: items.length };
+  if (items.length > limit) result.nextCursor = "next";
+  return result;
+}
+
+export function fixtureRemoveHistoryEntry(id: string): { ok: true } {
+  fixtureHistoryEntries = fixtureHistoryEntries.filter((item) => item.id !== id);
+  return { ok: true };
+}
+
+export function fixtureClearHistory(): { removed: number } {
+  const removed = fixtureHistoryEntries.length;
+  fixtureHistoryEntries = [];
+  return { removed };
 }

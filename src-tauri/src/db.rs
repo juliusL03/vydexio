@@ -11,9 +11,15 @@ use rusqlite::{Connection, Row, params_from_iter};
 use rusqlite_migration::{M, Migrations};
 
 use crate::error::{AppError, ErrorCode};
-use crate::models::{DownloadJob, DownloadStats, LibraryItem, ListLibraryArgs, MediaKind, Page};
+use crate::models::{
+    DownloadJob, DownloadStats, HistoryEntry, LibraryItem, ListHistoryArgs, ListLibraryArgs,
+    MediaKind, Page,
+};
 
-const MIGRATIONS: &[M<'static>] = &[M::up(include_str!("db/migrations/0001_init.sql"))];
+const MIGRATIONS: &[M<'static>] = &[
+    M::up(include_str!("db/migrations/0001_init.sql")),
+    M::up(include_str!("db/migrations/0002_download_convert_to.sql")),
+];
 
 /// Opens the app database and applies the documented pragmas.
 pub fn open(path: &Path) -> Result<Connection, AppError> {
@@ -81,9 +87,9 @@ pub fn insert_download(
     connection.execute(
         "INSERT INTO downloads (
            id, source_url, source_site, title, media_kind, format_id, quality_label,
-           container, output_name, status, progress, total_bytes, attempt, is_resumable,
+           container, output_name, convert_to, status, progress, total_bytes, attempt, is_resumable,
            created_at, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15)",
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)",
         rusqlite::params![
             job.id,
             job.source_url,
@@ -94,6 +100,7 @@ pub fn insert_download(
             job.quality_label,
             job.container,
             output_name,
+            job.convert_to,
             job.status,
             job.progress,
             job.total_bytes
@@ -108,7 +115,7 @@ pub fn insert_download(
 
 /// Columns `row_to_download` expects. Keep every read query in sync with this.
 const DOWNLOAD_COLUMNS: &str = "id, source_url, source_site, title, media_kind, format_id,
-    quality_label, container, status, progress, speed_bps, eta_sec, total_bytes, file_path,
+    quality_label, container, convert_to, status, progress, speed_bps, eta_sec, total_bytes, file_path,
     error_code, error_message, attempt, is_resumable, created_at, completed_at";
 
 pub fn get_download(connection: &Connection, id: &str) -> Result<Option<DownloadJob>, AppError> {
@@ -464,6 +471,7 @@ fn row_to_download(row: &Row<'_>) -> rusqlite::Result<DownloadJob> {
         format_id: row.get("format_id")?,
         quality_label: row.get("quality_label")?,
         container: row.get("container")?,
+        convert_to: row.get("convert_to")?,
         status: row.get("status")?,
         progress,
         speed_bps: row
@@ -528,6 +536,275 @@ pub fn path_in_library(connection: &Connection, path: &str) -> Result<bool, AppE
         )
         .ok();
     Ok(exists.is_some())
+}
+
+fn row_to_history(row: &Row<'_>) -> rusqlite::Result<HistoryEntry> {
+    let media_kind: String = row.get("media_kind")?;
+    let error_code: Option<String> = row.get("error_code")?;
+    Ok(HistoryEntry {
+        id: row.get("id")?,
+        title: row.get("title")?,
+        source_url: row.get("source_url")?,
+        source_site: row.get("source_site")?,
+        media_kind: MediaKind::from_db(&media_kind),
+        quality_label: row.get("quality_label")?,
+        container: row.get("container")?,
+        file_path: row.get("file_path")?,
+        file_size_bytes: row
+            .get::<_, Option<i64>>("file_size_bytes")?
+            .map(|value| value.max(0) as u64),
+        duration_sec: row.get("duration_sec")?,
+        outcome: row.get("outcome")?,
+        error_code: error_code.as_deref().and_then(ErrorCode::from_wire),
+        occurred_at: row.get("occurred_at")?,
+    })
+}
+
+#[allow(dead_code)]
+pub fn insert_history_entry(connection: &Connection, entry: &HistoryEntry) -> Result<(), AppError> {
+    connection.execute(
+        "INSERT OR REPLACE INTO history (
+            id, download_id, source_url, source_site, title, media_kind, quality_label,
+            container, file_path, file_size_bytes, duration_sec, outcome, error_code, occurred_at
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        rusqlite::params![
+            entry.id,
+            Option::<String>::None,
+            entry.source_url,
+            entry.source_site,
+            entry.title,
+            entry.media_kind.as_str(),
+            entry.quality_label,
+            entry.container,
+            entry.file_path,
+            entry.file_size_bytes.map(|v| v.min(i64::MAX as u64) as i64),
+            entry.duration_sec,
+            entry.outcome,
+            entry.error_code.map(wire_code),
+            entry.occurred_at,
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn record_history_for_download(
+    connection: &Connection,
+    job: &DownloadJob,
+    outcome: &str,
+) -> Result<(), AppError> {
+    let now = now_ms();
+    let id = format!("h:{}:{}", job.id, outcome);
+    let file_name = job
+        .file_path
+        .as_deref()
+        .and_then(|p| std::path::Path::new(p).file_name().and_then(|n| n.to_str()))
+        .map(|s| s.to_string());
+    // Store file name in title search context? No - title is already there; file_path stored.
+    // Keep id deterministic to avoid duplicates from repeated terminal events.
+    connection.execute(
+        "INSERT OR IGNORE INTO history (
+            id, download_id, source_url, source_site, title, media_kind, quality_label,
+            container, file_path, file_size_bytes, duration_sec, outcome, error_code, occurred_at
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        rusqlite::params![
+            id,
+            job.id,
+            job.source_url,
+            job.source_site,
+            job.title,
+            job.media_kind.as_str(),
+            job.quality_label,
+            job.container,
+            job.file_path,
+            job.total_bytes
+                .or(job.downloaded_bytes)
+                .map(|v| v.min(i64::MAX as u64) as i64),
+            Option::<f64>::None,
+            outcome,
+            job.error_code.map(wire_code),
+            job.completed_at.unwrap_or(now),
+        ],
+    )?;
+    let _ = file_name;
+    Ok(())
+}
+
+pub fn list_history(
+    connection: &Connection,
+    args: &ListHistoryArgs,
+) -> Result<Page<HistoryEntry>, AppError> {
+    let limit = args.limit.unwrap_or(50).clamp(1, 100) as usize;
+    let sort = args.sort.as_deref().unwrap_or("newest");
+    let mut clauses: Vec<String> = Vec::new();
+    let mut values: Vec<Value> = Vec::new();
+
+    if let Some(query) = args
+        .query
+        .as_deref()
+        .map(str::trim)
+        .filter(|q| !q.is_empty())
+    {
+        clauses.push("(title LIKE ? ESCAPE '\\' OR source_site LIKE ? ESCAPE '\\' OR file_path LIKE ? ESCAPE '\\')".to_string());
+        let like = format!("%{}%", escape_like(query));
+        values.push(Value::Text(like.clone()));
+        values.push(Value::Text(like.clone()));
+        values.push(Value::Text(like));
+    }
+    if let Some(kind) = args
+        .kind
+        .as_deref()
+        .filter(|k| matches!(*k, "video" | "audio"))
+    {
+        clauses.push("media_kind = ?".to_string());
+        values.push(Value::Text(kind.to_string()));
+    }
+    if let Some(outcome) = args
+        .outcome
+        .as_deref()
+        .filter(|o| matches!(*o, "completed" | "failed" | "canceled" | "restricted"))
+    {
+        clauses.push("outcome = ?".to_string());
+        values.push(Value::Text(outcome.to_string()));
+    }
+
+    let filter = if clauses.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", clauses.join(" AND "))
+    };
+
+    let total: i64 = connection.query_row(
+        &format!("SELECT COUNT(*) FROM history {filter}"),
+        params_from_iter(values.iter()),
+        |row| row.get(0),
+    )?;
+
+    let mut page_values = values;
+    let mut cursor_clause = String::new();
+    match sort {
+        "oldest" => {
+            if let Some((ts, id)) = args.cursor.as_deref().and_then(parse_cursor) {
+                cursor_clause = format!(
+                    "{} (occurred_at, id) > (?, ?)",
+                    if filter.is_empty() { "WHERE" } else { "AND" }
+                );
+                page_values.push(Value::Integer(ts));
+                page_values.push(Value::Text(id));
+            }
+        }
+        "largest" => {
+            // cursor: size:occurred_at:id (size may be empty)
+            if let Some(cursor) = args.cursor.as_deref() {
+                let mut parts = cursor.splitn(3, ':');
+                let size = parts
+                    .next()
+                    .and_then(|v| v.parse::<i64>().ok())
+                    .unwrap_or(i64::MAX);
+                let ts = parts
+                    .next()
+                    .and_then(|v| v.parse::<i64>().ok())
+                    .unwrap_or(i64::MAX);
+                let id = parts.next().unwrap_or("").to_string();
+                cursor_clause = format!(
+                    "{} (COALESCE(file_size_bytes,-1), occurred_at, id) < (?, ?, ?)",
+                    if filter.is_empty() { "WHERE" } else { "AND" }
+                );
+                page_values.push(Value::Integer(size));
+                page_values.push(Value::Integer(ts));
+                page_values.push(Value::Text(id));
+            }
+        }
+        _ => {
+            // newest
+            if let Some((ts, id)) = args.cursor.as_deref().and_then(parse_cursor) {
+                cursor_clause = format!(
+                    "{} (occurred_at, id) < (?, ?)",
+                    if filter.is_empty() { "WHERE" } else { "AND" }
+                );
+                page_values.push(Value::Integer(ts));
+                page_values.push(Value::Text(id));
+            }
+        }
+    }
+    page_values.push(Value::Integer((limit + 1) as i64));
+
+    let order = match sort {
+        "oldest" => "ORDER BY occurred_at ASC, id ASC",
+        "largest" => "ORDER BY COALESCE(file_size_bytes,-1) DESC, occurred_at DESC, id DESC",
+        _ => "ORDER BY occurred_at DESC, id DESC",
+    };
+    let sql = format!(
+        "SELECT id, source_url, source_site, title, media_kind, quality_label, container, file_path,
+                file_size_bytes, duration_sec, outcome, error_code, occurred_at
+         FROM history
+         {filter} {cursor_clause}
+         {order}
+         LIMIT ?"
+    );
+    let mut statement = connection.prepare(&sql)?;
+    let rows = statement.query_map(params_from_iter(page_values.iter()), row_to_history)?;
+    let mut items: Vec<HistoryEntry> = rows.collect::<rusqlite::Result<_>>()?;
+    let next_cursor = if items.len() > limit {
+        items.truncate(limit);
+        items.last().map(|item| match sort {
+            "largest" => format!(
+                "{}:{}:{}",
+                item.file_size_bytes.map(|v| v as i64).unwrap_or(-1),
+                item.occurred_at,
+                item.id
+            ),
+            _ => format!("{}:{}", item.occurred_at, item.id),
+        })
+    } else {
+        None
+    };
+    Ok(Page {
+        items,
+        next_cursor,
+        total: total.max(0) as u64,
+    })
+}
+
+pub fn remove_history_entry(connection: &Connection, id: &str) -> Result<bool, AppError> {
+    let removed = connection.execute("DELETE FROM history WHERE id = ?1", rusqlite::params![id])?;
+    Ok(removed > 0)
+}
+
+pub fn clear_history(connection: &Connection) -> Result<u64, AppError> {
+    let removed = connection.execute("DELETE FROM history", [])?;
+    Ok(removed as u64)
+}
+
+pub fn record_restriction(
+    connection: &Connection,
+    url: &str,
+    source_site: Option<&str>,
+    title: &str,
+    media_kind: &str,
+    error_code: ErrorCode,
+) -> Result<(), AppError> {
+    let now = now_ms();
+    let id = format!(
+        "h:restriction:{}:{}",
+        now,
+        url.chars().take(48).collect::<String>()
+    );
+    connection.execute(
+        "INSERT INTO history (
+            id, download_id, source_url, source_site, title, media_kind, quality_label,
+            container, file_path, file_size_bytes, duration_sec, outcome, error_code, occurred_at
+        ) VALUES (?1, NULL, ?2, ?3, ?4, ?5, NULL, NULL, NULL, NULL, NULL, 'restricted', ?6, ?7)",
+        rusqlite::params![
+            id,
+            url,
+            source_site,
+            title,
+            media_kind,
+            wire_code(error_code),
+            now
+        ],
+    )?;
+    Ok(())
 }
 
 fn row_to_library(row: &Row<'_>) -> rusqlite::Result<LibraryItem> {
@@ -836,6 +1113,7 @@ mod tests {
             format_id: Some("v-1080".into()),
             quality_label: None,
             container: Some("mp4".into()),
+            convert_to: None,
             status: "waiting".into(),
             progress: 0.0,
             speed_bps: None,
@@ -850,6 +1128,20 @@ mod tests {
             created_at: 1_000,
             completed_at: None,
         }
+    }
+
+    #[test]
+    fn convert_target_round_trips_on_the_queue_row() {
+        let connection = migrated();
+        let mut job = sample_job("d1");
+        job.media_kind = MediaKind::Audio;
+        job.convert_to = Some("mp3".into());
+        insert_download(&connection, &job, "song.mp3").expect("insert");
+
+        let stored = get_download(&connection, "d1")
+            .expect("get")
+            .expect("job exists");
+        assert_eq!(stored.convert_to.as_deref(), Some("mp3"));
     }
 
     #[test]
@@ -1082,5 +1374,132 @@ mod tests {
             .unwrap();
         assert_eq!(resumed.status, "waiting");
         assert_eq!(resumed.attempt, 1);
+    }
+
+    #[test]
+    fn history_list_filters_search_and_paginates() {
+        let connection = migrated();
+        let base = now_ms();
+        let rows = vec![
+            HistoryEntry {
+                id: "h1".into(),
+                title: "Alpine escape 100%".into(),
+                source_url: "https://example.com/a".into(),
+                source_site: Some("example.com".into()),
+                media_kind: MediaKind::Video,
+                quality_label: Some("1080p".into()),
+                container: Some("mp4".into()),
+                file_path: Some("/tmp/Alpine.mp4".into()),
+                file_size_bytes: Some(100),
+                duration_sec: Some(10.0),
+                outcome: "completed".into(),
+                error_code: None,
+                occurred_at: base - 3000,
+            },
+            HistoryEntry {
+                id: "h2".into(),
+                title: "Sound file".into(),
+                source_url: "https://example.com/b".into(),
+                source_site: Some("audio.example.com".into()),
+                media_kind: MediaKind::Audio,
+                quality_label: Some("mp3".into()),
+                container: Some("mp3".into()),
+                file_path: Some("/tmp/sound.mp3".into()),
+                file_size_bytes: Some(50),
+                duration_sec: Some(5.0),
+                outcome: "failed".into(),
+                error_code: Some(ErrorCode::Network),
+                occurred_at: base - 2000,
+            },
+            HistoryEntry {
+                id: "h3".into(),
+                title: "Other".into(),
+                source_url: "https://example.com/c".into(),
+                source_site: Some("example.com".into()),
+                media_kind: MediaKind::Video,
+                quality_label: None,
+                container: Some("mp4".into()),
+                file_path: None,
+                file_size_bytes: Some(200),
+                duration_sec: None,
+                outcome: "canceled".into(),
+                error_code: None,
+                occurred_at: base - 1000,
+            },
+        ];
+        for row in &rows {
+            insert_history_entry(&connection, row).unwrap();
+        }
+
+        // newest default
+        let page = list_history(&connection, &ListHistoryArgs::default()).unwrap();
+        assert_eq!(page.total, 3);
+        assert_eq!(page.items[0].id, "h3");
+
+        // LIKE escaping: literal % should not match everything
+        let page = list_history(
+            &connection,
+            &ListHistoryArgs {
+                query: Some("100%".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(page.total, 1);
+        assert_eq!(page.items[0].id, "h1");
+
+        // kind + outcome filters
+        let page = list_history(
+            &connection,
+            &ListHistoryArgs {
+                kind: Some("audio".into()),
+                outcome: Some("failed".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(page.total, 1);
+        assert_eq!(page.items[0].id, "h2");
+
+        // sort largest
+        let page = list_history(
+            &connection,
+            &ListHistoryArgs {
+                sort: Some("largest".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(page.items[0].id, "h3");
+
+        // cursor pagination
+        let page1 = list_history(
+            &connection,
+            &ListHistoryArgs {
+                limit: Some(1),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(page1.items.len(), 1);
+        assert!(page1.next_cursor.is_some());
+        let page2 = list_history(
+            &connection,
+            &ListHistoryArgs {
+                limit: Some(1),
+                cursor: page1.next_cursor.clone(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(page2.items[0].id, "h2");
+
+        // remove / clear
+        assert!(remove_history_entry(&connection, "h2").unwrap());
+        assert!(!remove_history_entry(&connection, "h2").unwrap());
+        let removed = clear_history(&connection).unwrap();
+        assert_eq!(removed, 2);
+        let page = list_history(&connection, &ListHistoryArgs::default()).unwrap();
+        assert_eq!(page.total, 0);
     }
 }

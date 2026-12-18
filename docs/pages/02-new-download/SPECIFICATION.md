@@ -56,7 +56,7 @@ source of truth for selection rules; components receive values and emit actions.
 
 Rules:
 - Format sizes marked `estimateOnly` must render as "~" and never as exact.
-- `hasAudio: false` formats require a visible "no audio" note before download.
+- `hasAudio: false` formats are labeled "Audio added": the engine merges the best available audio on download.
 - Audio targets carry a `note` when conversion is lossy-to-lossy; it must be shown.
 - A resolution is applied only when its `requestId` still matches the current request (cancel/unmount invalidation).
 - An empty format **and** audio list is treated as `unsupported`.

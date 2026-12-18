@@ -5,8 +5,11 @@ import {
   fixtureAnalyze,
   fixtureCancelDownload,
   fixtureChooseFolder,
+  fixtureClearHistory,
   fixtureClearQueue,
+  fixtureHistory,
   fixtureRemoveDownload,
+  fixtureRemoveHistoryEntry,
   fixturePauseDownload,
   fixtureQueue,
   fixtureResumeDownload,
@@ -85,6 +88,12 @@ function fixtureInvoke<T>(command: string, args?: Record<string, unknown>): T {
       };
       return page as T;
     }
+    case "list_history":
+      return fixtureHistory(args ?? {}) as T;
+    case "remove_history_entry":
+      return fixtureRemoveHistoryEntry(String((args as { id?: string })?.id ?? "")) as T;
+    case "clear_history":
+      return fixtureClearHistory() as T;
     case "start_download":
       return fixtureStartDownload((args ?? {}) as unknown as StartDownloadArgs) as T;
     case "pause_download":

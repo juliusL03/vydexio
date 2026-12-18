@@ -159,7 +159,13 @@ fn handle_completed(app: &AppHandle, params: &Value) {
         }
     };
 
-    if let Some(job) = job {
+    if let Some(job) = job.clone() {
+        {
+            let Ok(connection) = state.db.lock() else {
+                return;
+            };
+            let _ = db::record_history_for_download(&connection, &job, "completed");
+        };
         let _ = app.emit("download:updated", &job);
     }
     let _ = app.emit(
@@ -205,7 +211,15 @@ fn handle_state(app: &AppHandle, params: &Value) {
             Err(_) => return,
         }
     };
-    if let Some(job) = job {
+    if let Some(job) = job.clone() {
+        if status == "canceled" {
+            {
+                let Ok(connection) = state.db.lock() else {
+                    return;
+                };
+                let _ = db::record_history_for_download(&connection, &job, "canceled");
+            };
+        }
         let _ = app.emit("download:updated", &job);
     }
     emit_queue_changed(app);
@@ -228,7 +242,13 @@ fn fail_job(app: &AppHandle, job_id: &str, code: ErrorCode, message: &str, retry
         }
     };
 
-    if let Some(job) = job {
+    if let Some(job) = job.clone() {
+        {
+            let Ok(connection) = state.db.lock() else {
+                return;
+            };
+            let _ = db::record_history_for_download(&connection, &job, "failed");
+        };
         let _ = app.emit("download:updated", &job);
     }
     let error = AppError::new(code, message).retryable(retryable);

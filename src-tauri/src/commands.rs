@@ -11,8 +11,9 @@ use uuid::Uuid;
 use crate::db;
 use crate::error::{AppError, ErrorCode};
 use crate::models::{
-    AnalyzeArgs, AnalyzeResult, BootstrapPayload, DownloadJob, Entitlement, IdArgs, LibraryItem,
-    ListLibraryArgs, MediaKind, Page, PathArgs, Settings, StartDownloadArgs,
+    AnalyzeArgs, AnalyzeResult, BootstrapPayload, DownloadJob, Entitlement, HistoryEntry, IdArgs,
+    LibraryItem, ListHistoryArgs, ListLibraryArgs, MediaKind, Page, PathArgs, Settings,
+    StartDownloadArgs,
 };
 use crate::settings;
 use crate::state::AppState;
@@ -67,14 +68,40 @@ pub async fn analyze_url(
     let target = url.to_string();
     let request_id = Uuid::new_v4().to_string();
 
-    tauri::async_runtime::spawn_blocking(move || {
+    let probe_target = target.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
         url_policy::assert_public_resolution(&url)?;
-        engine.probe(&target, &request_id)
+        engine.probe(&probe_target, &request_id)
     })
     .await
     .map_err(|error| {
         AppError::internal("The analysis task stopped unexpectedly.").with_detail(error.to_string())
-    })?
+    })??;
+
+    if let crate::models::AnalyzeResult::Restricted {
+        reason,
+        source_site,
+    } = &result
+    {
+        let code = match reason {
+            crate::models::RestrictReason::Drm => ErrorCode::Drm,
+            crate::models::RestrictReason::Auth => ErrorCode::AuthRequired,
+            crate::models::RestrictReason::Geo => ErrorCode::GeoBlocked,
+            crate::models::RestrictReason::Paywall => ErrorCode::Paywall,
+        };
+        if let Ok(connection) = state.db.lock() {
+            let _ = db::record_restriction(
+                &connection,
+                &target,
+                source_site.as_deref(),
+                source_site.as_deref().unwrap_or("Restricted source"),
+                "video",
+                code,
+            );
+        }
+    }
+
+    Ok(result)
 }
 
 /// Creates a `waiting` row, then schedules it. The scheduler respects the
@@ -137,6 +164,7 @@ pub async fn start_download(
         format_id: args.format_id.clone(),
         quality_label: None,
         container,
+        convert_to: args.convert_to.clone(),
         status: "waiting".into(),
         progress: 0.0,
         speed_bps: None,
@@ -292,7 +320,7 @@ async fn launch_job(
     let job_id = job.id.clone();
     let url_string = job.source_url.clone();
     let format_id = job.format_id.clone();
-    let convert_to: Option<String> = None;
+    let convert_to = job.convert_to.clone();
     let output_dir_string = output_dir.to_string_lossy().to_string();
     let temp_dir_string = temp_dir.to_string_lossy().to_string();
     let media_kind = job.media_kind.as_str().to_string();
@@ -629,6 +657,41 @@ pub async fn list_library(
         .lock()
         .map_err(|_| AppError::internal("The database lock is poisoned."))?;
     db::list_library(&connection, &args)
+}
+
+#[tauri::command]
+pub async fn list_history(
+    state: State<'_, AppState>,
+    args: ListHistoryArgs,
+) -> Result<Page<HistoryEntry>, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    db::list_history(&connection, &args)
+}
+
+#[tauri::command]
+pub async fn remove_history_entry(
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<serde_json::Value, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    let _ = db::remove_history_entry(&connection, &args.id)?;
+    Ok(serde_json::json!({ "ok": true }))
+}
+
+#[tauri::command]
+pub async fn clear_history(state: State<'_, AppState>) -> Result<serde_json::Value, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    let removed = db::clear_history(&connection)?;
+    Ok(serde_json::json!({ "removed": removed }))
 }
 
 #[tauri::command]

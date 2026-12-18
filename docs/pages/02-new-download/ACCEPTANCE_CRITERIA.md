@@ -15,7 +15,8 @@
 - [x] Double-clicking Start creates exactly one job.
 - [x] No download can start without an explicit format/audio selection.
 - [x] Estimated sizes render with `~`; exact sizes render without.
-- [x] Formats without audio display a warning before download.
+- [x] Formats without a source audio track are labeled "Video only" and show a note that Vydexio merges the best
+      available audio on download.
 - [x] Audio targets show codec + bitrate; lossy→lossy shows the note.
 - [x] Navigating away mid-analysis does not leave a pending job or an unhandled rejection.
 
@@ -80,3 +81,6 @@
    diagnostics but all four render the designed `3:4025` copy; no reason-specific bypass hint exists.
 9. **No E2E harness.** The analyze → start → queue-row flow is asserted with fixtures in the route test; a real WebView
    E2E pass remains a Sprint 15 item.
+10. **Video-only format copy changed.** The original "No audio" warning told users to choose another format. The engine
+    now merges the best available audio for video downloads, so the row shows "Video only" with a note that audio will be
+    merged automatically. If the source truly has no audio track anywhere, the result may still lack sound.
