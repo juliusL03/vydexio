@@ -294,7 +294,9 @@ export function MediaLibraryPage() {
 
       <div className="mt-6 min-h-0 flex-1 overflow-auto pb-2">
         {library.isLoading ? (
-          <div className="py-10 text-[13px] text-text-secondary">Loading library…</div>
+          <div className="py-10 text-[13px] text-text-secondary" role="status">
+            Loading library…
+          </div>
         ) : isNever ? (
           <div className="py-10">
             <EmptyState

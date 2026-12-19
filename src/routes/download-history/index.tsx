@@ -283,7 +283,9 @@ export function DownloadHistoryPage() {
         </div>
 
         {history.isLoading ? (
-          <div className="p-6 text-[13px] text-text-secondary">Loading history…</div>
+          <div className="p-6 text-[13px] text-text-secondary" role="status">
+            Loading history…
+          </div>
         ) : isNever ? (
           <div className="p-6">
             <EmptyState

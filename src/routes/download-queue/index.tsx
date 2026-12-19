@@ -380,7 +380,10 @@ export function DownloadQueuePage() {
         aria-label="Download queue"
       >
         {query.isLoading ? (
-          <div className="rounded-lg border border-border bg-surface p-6 text-[13px] text-text-secondary">
+          <div
+            className="rounded-lg border border-border bg-surface p-6 text-[13px] text-text-secondary"
+            role="status"
+          >
             Loading queue…
           </div>
         ) : visible.length === 0 ? (

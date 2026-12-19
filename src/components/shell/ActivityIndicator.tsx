@@ -19,9 +19,12 @@ export function ActivityIndicator({ activeDownloads, className }: ActivityIndica
 
   return (
     <p
+      aria-atomic="true"
+      aria-live="polite"
       className={["flex items-center gap-2 text-caption text-text-secondary", className]
         .filter(Boolean)
         .join(" ")}
+      role="status"
     >
       <Icon className="text-text-secondary" name="download" size={16} />
       <span className="whitespace-nowrap">{label}</span>

@@ -560,7 +560,10 @@ exports[`AppShell > matches the shell snapshot 1`] = `
           Overview
         </h1>
         <p
+          aria-atomic="true"
+          aria-live="polite"
           class="flex items-center gap-2 text-caption text-text-secondary max-[1200px]:hidden"
+          role="status"
         >
           <span
             aria-hidden="true"
