@@ -36,6 +36,16 @@ No release has shipped yet.
   (`3:380`/`3:472`/`3:564`/`3:656`, mirrors `3:7345`/`3:7549`/`3:7753`/`3:7845`). Desktop QA is still pending for
   Account → Pricing navigation and the Sprints 9–13 manual checks listed in `PROJECT_STATUS.md`.
 
+## [Unreleased] — Sprint 15 hardening started (2026-12-19)
+
+### Changed
+- Rust engine stderr logging now redacts `http(s)` URLs to scheme+host before persisting to the engine log or printing
+  in debug builds (`src-tauri/src/engine/process.rs`), aligning with the SECURITY.md log redaction rule.
+
+### Notes
+- `pnpm audit --prod`: no known vulnerabilities. `cargo-audit` and `pip-audit` are not installed in this environment.
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (50/50) green after the redaction fix.
+
 ## [Unreleased] — Sprint 13 code complete (2026-12-19)
 
 ### Added

@@ -351,6 +351,7 @@ fn spawn_stderr_logger(stderr: BufReader<ChildStderr>, log_path: PathBuf) -> Joi
                 .open(&log_path)
                 .ok();
             for line in stderr.lines().map_while(Result::ok) {
+                let line = redact_log_line(&line);
                 if let Some(file) = file.as_mut() {
                     let _ = writeln!(file, "{line}");
                     let _ = file.flush();
@@ -361,6 +362,45 @@ fn spawn_stderr_logger(stderr: BufReader<ChildStderr>, log_path: PathBuf) -> Joi
             }
         })
         .expect("spawn engine stderr thread")
+}
+
+fn redact_log_line(line: &str) -> String {
+    // Never persist full URLs with query strings/fragments; keep scheme+host only (SECURITY.md T9).
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    loop {
+        let start = match (rest.find("https://"), rest.find("http://")) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        };
+        let Some(start) = start else { break };
+        let (before, url_and_after) = rest.split_at(start);
+        out.push_str(before);
+        let end = url_and_after
+            .find(|ch: char| {
+                ch.is_whitespace() || matches!(ch, '"' | '\'' | '<' | '>' | ')' | ']' | ',')
+            })
+            .unwrap_or(url_and_after.len());
+        let (url, after) = url_and_after.split_at(end);
+        let scheme_end = url.find("://").map(|i| i + 3).unwrap_or(0);
+        let host_end = url[scheme_end..]
+            .find(['/', '?', '#'])
+            .map(|i| scheme_end + i)
+            .unwrap_or(url.len());
+        out.push_str(&url[..host_end]);
+        if host_end < url.len() {
+            out.push_str("/…");
+        }
+        rest = after;
+    }
+    if out.is_empty() {
+        line.to_string()
+    } else {
+        out.push_str(rest);
+        out
+    }
 }
 
 fn truncate_log(path: &Path) {
@@ -468,6 +508,19 @@ mod tests {
         assert!(!is_engine_partial_file(".job-1.mp4"));
         assert!(!is_engine_partial_file(".part"));
         assert!(!is_engine_partial_file("..part"));
+    }
+
+    #[test]
+    fn redacts_urls_to_scheme_and_host() {
+        assert_eq!(
+            redact_log_line("GET https://example.com/watch?v=secret&sig=1#frag"),
+            "GET https://example.com/…"
+        );
+        assert_eq!(
+            redact_log_line("http://127.0.0.1:8080/path?q=1 then https://a.test/x"),
+            "http://127.0.0.1:8080/… then https://a.test/…"
+        );
+        assert_eq!(redact_log_line("no url here"), "no url here");
     }
 
     #[test]
