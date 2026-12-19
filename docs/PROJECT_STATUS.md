@@ -3,7 +3,7 @@
 > Update at the end of every milestone. Keep it short and current.
 
 **Last updated:** 2026-12-19
-**Phase:** **Sprint 14 code complete** (M10) · human visual/desktop QA pending · manual QA pending across Sprints 9–13
+**Phase:** **Sprint 14 code complete** (M10) · Sprint 15 hardening in progress · Sprint 16 packaging prep started (unsigned/private macOS) · manual/visual QA pending
 
 ## Figma access
 

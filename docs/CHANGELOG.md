@@ -50,6 +50,21 @@ No release has shipped yet.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (50/50) green; `engine/.venv/bin/python -m pytest engine/tests` (69/69) green.
 - Contrast spot-check (tokens on `#11141C`): text/secondary/success/warning/error pass AA; `primary` on background is 4.48:1 (borderline for normal text) and white-on-primary filled buttons are 3.81:1 (fails AA normal) — design-token tradeoff recorded, no Figma token change made.
 
+### Sprint 16 — macOS packaging (started 2026-12-19)
+
+- Engine launcher resolves a bundled `ffmpeg` (resource/bin/exe dir, next to executable, or system PATH fallback) and
+  passes it to the Python engine as `VYDEXIO_FFMPEG` (`src-tauri/src/engine/launch.rs`, `src-tauri/src/engine/process.rs`).
+- Local packaging prep: Tauri app icons updated from generated Vydexio source (`src-tauri/icons/icon-source.png`);
+  license notices already bundled (`licenses/THIRD_PARTY_NOTICES.md`).
+- Builds remain **unsigned and private** (ADR-011): no Apple Developer Program, no notarization, no Xcode. DMG is for
+  the author's machine only; another Mac shows an unsigned-app warning (right-click → Open). No signing/certificate steps
+  added.
+- FFmpeg bundling remains **private-only** under ADR-009 (Homebrew GPL build on this machine). Public distribution still
+  requires superseding ADR-009 with a pinned LGPL FFmpeg build.
+
+**Pending:** `cargo tauri build --bundles dmg` verification, DMG layout, install-as-second-macOS-user end-to-end QA,
+and a portable per-target FFmpeg bundling strategy that does not break CI.
+
 ## [Unreleased] — Sprint 13 code complete (2026-12-19)
 
 ### Added

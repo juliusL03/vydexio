@@ -14,6 +14,7 @@ pub struct LaunchCommand {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub cwd: Option<PathBuf>,
+    pub ffmpeg_path: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug)]
@@ -37,11 +38,50 @@ impl LaunchConfig {
         self.resolve_with(override_bin.as_deref())
     }
 
+    /// Resolve FFmpeg for the engine. Prefers an explicit env override, then a bundled
+    /// binary in the app resources, then system PATH (private/dev builds).
+    pub fn resolve_ffmpeg(&self) -> Option<PathBuf> {
+        if let Some(path) = std::env::var_os("VYDEXIO_FFMPEG").map(PathBuf::from)
+            && path.is_file()
+        {
+            return Some(path);
+        }
+        let name = ffmpeg_executable();
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|path| path.parent().map(Path::to_path_buf));
+        let mut candidates = vec![
+            self.resource_dir.join("engine").join(&name),
+            self.resource_dir.join("ffmpeg").join(&name),
+            self.resource_dir.join("bin").join(&name),
+            self.resource_dir.join(&name),
+            self.project_root
+                .join("src-tauri")
+                .join("engine-dist")
+                .join(&name),
+            self.project_root
+                .join("src-tauri")
+                .join("binaries")
+                .join(&name),
+        ];
+        if let Some(dir) = exe_dir {
+            // Tauri externalBin is placed next to the main executable.
+            candidates.insert(0, dir.join(&name));
+        }
+        for candidate in candidates {
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+        find_in_path(&[name.as_str()])
+    }
+
     /// Separated from `resolve` so tests never mutate process-wide environment.
     pub fn resolve_with(&self, override_bin: Option<&Path>) -> Result<LaunchCommand, AppError> {
+        let ffmpeg = self.resolve_ffmpeg();
         if let Some(bin) = override_bin {
             if bin.is_file() {
-                return Ok(binary_command(bin));
+                return Ok(binary_command(bin, ffmpeg));
             }
             return Err(unavailable(
                 "VYDEXIO_ENGINE_BIN does not point to an engine executable.",
@@ -50,17 +90,25 @@ impl LaunchConfig {
 
         for candidate in self.bundled_candidates() {
             if candidate.is_file() {
-                return Ok(binary_command(&candidate));
+                return Ok(binary_command(&candidate, ffmpeg));
             }
         }
 
         if self.debug {
             let python = self.venv_python();
             if python.is_file() {
-                return Ok(module_command(python, self.project_root.join("engine")));
+                return Ok(module_command(
+                    python,
+                    self.project_root.join("engine"),
+                    ffmpeg,
+                ));
             }
             if let Some(python) = find_in_path(system_python_names()) {
-                return Ok(module_command(python, self.project_root.join("engine")));
+                return Ok(module_command(
+                    python,
+                    self.project_root.join("engine"),
+                    ffmpeg,
+                ));
             }
         }
 
@@ -105,19 +153,29 @@ pub fn engine_executable() -> String {
     }
 }
 
-fn binary_command(program: &Path) -> LaunchCommand {
+fn ffmpeg_executable() -> String {
+    if cfg!(windows) {
+        "ffmpeg.exe".to_string()
+    } else {
+        "ffmpeg".to_string()
+    }
+}
+
+fn binary_command(program: &Path, ffmpeg_path: Option<PathBuf>) -> LaunchCommand {
     LaunchCommand {
         program: program.to_path_buf(),
         args: Vec::new(),
         cwd: program.parent().map(Path::to_path_buf),
+        ffmpeg_path,
     }
 }
 
-fn module_command(python: PathBuf, cwd: PathBuf) -> LaunchCommand {
+fn module_command(python: PathBuf, cwd: PathBuf, ffmpeg_path: Option<PathBuf>) -> LaunchCommand {
     LaunchCommand {
         program: python,
         args: vec!["-m".to_string(), "vydexio_engine".to_string()],
         cwd: Some(cwd),
+        ffmpeg_path,
     }
 }
 

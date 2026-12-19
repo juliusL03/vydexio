@@ -64,6 +64,9 @@ impl EngineProcess {
         if let Some(cwd) = &command.cwd {
             process.current_dir(cwd);
         }
+        if let Some(ffmpeg) = &command.ffmpeg_path {
+            process.env("VYDEXIO_FFMPEG", ffmpeg);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
