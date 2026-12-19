@@ -41,10 +41,11 @@ No release has shipped yet.
 ### Changed
 - Rust engine stderr logging now redacts `http(s)` URLs to scheme+host before persisting to the engine log or printing
   in debug builds (`src-tauri/src/engine/process.rs`), aligning with the SECURITY.md log redaction rule.
+- Python engine logging now applies the same scheme+host URL redaction filter for stderr logs (`engine/vydexio_engine/__main__.py`).
 
 ### Notes
 - `pnpm audit --prod`: no known vulnerabilities. `cargo-audit` and `pip-audit` are not installed in this environment.
-- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (50/50) green after the redaction fix.
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (50/50) green; `engine/.venv/bin/python -m pytest engine/tests` (69/69) green.
 
 ## [Unreleased] — Sprint 13 code complete (2026-12-19)
 

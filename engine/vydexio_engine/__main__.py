@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import sys
 import threading
 from typing import Any, Callable, TextIO
@@ -25,6 +26,32 @@ from .protocol import (
 from .ytdlp import run_ytdlp_cli
 
 LOGGER = logging.getLogger("vydexio_engine")
+
+_URL_RE = re.compile(r"https?://[^\s\"'<>]+")
+
+
+def _redact_text(text: str) -> str:
+    def repl(match: re.Match[str]) -> str:
+        url = match.group(0)
+        host = re.match(r"^(https?://[^/?#]+)", url)
+        return (host.group(1) + "/…") if host else "https://…"
+
+    return _URL_RE.sub(repl, text)
+
+
+class _RedactFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = _redact_text(str(record.msg))
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                _redact_text(arg) if isinstance(arg, str) else arg for arg in record.args
+            )
+        elif isinstance(record.args, dict):
+            record.args = {
+                key: _redact_text(value) if isinstance(value, str) else value
+                for key, value in record.args.items()
+            }
+        return True
 
 
 class EngineLoop:
@@ -200,11 +227,15 @@ class EngineLoop:
 
 
 def configure_logging() -> None:
-    logging.basicConfig(
-        level=logging.INFO,
-        stream=sys.stderr,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(
+        logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
     )
+    handler.addFilter(_RedactFilter())
+    root = logging.getLogger()
+    root.handlers.clear()
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
 
 
 def main(argv: list[str] | None = None) -> int:
