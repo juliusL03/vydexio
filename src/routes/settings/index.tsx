@@ -200,7 +200,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between gap-6">
         <div className="flex flex-col gap-2">
           <h2 className="text-[28px] font-semibold leading-8 text-text">Settings</h2>
@@ -222,7 +222,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="mt-8 flex min-h-0 flex-1 flex-col gap-6 overflow-auto pb-4">
+      <div className="flex flex-col gap-6 pb-4">
         <section className="rounded-lg border border-border bg-surface p-6">
           <h3 className="text-[16px] font-semibold text-text">Processing</h3>
           <p className="mt-1 text-[12px] text-text-secondary">

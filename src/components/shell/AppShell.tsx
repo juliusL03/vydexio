@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useBootstrap } from "@/providers/bootstrap-context";
+import { LocalStatusBar } from "./LocalStatusBar";
 import { PageContainer } from "./PageContainer";
 import { Sidebar } from "./Sidebar";
 import { WindowHeader } from "./WindowHeader";
@@ -24,8 +25,11 @@ export function AppShell({ children, activeDownloads, platform }: AppShellProps)
   return (
     <div className="grid h-full grid-cols-[224px_minmax(0,1fr)] overflow-hidden bg-background text-text">
       <Sidebar />
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-col">
         <WindowHeader activeDownloads={resolvedActive} platform={platform} />
+        <div className="shrink-0 px-4 pt-4 xl:px-6 xl:pt-6 min-[1440px]:px-8 min-[1440px]:pt-8">
+          <LocalStatusBar />
+        </div>
         <main className="min-h-0 flex-1 overflow-y-auto">
           <PageContainer>{children}</PageContainer>
         </main>

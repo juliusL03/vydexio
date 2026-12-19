@@ -52,7 +52,7 @@ export function AccountLicensePage() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-[28px] font-semibold leading-8 text-text">
           A workspace that belongs to you.
@@ -62,10 +62,10 @@ export function AccountLicensePage() {
         </p>
       </div>
 
-      <div className="mt-8 flex min-h-0 flex-1 flex-col gap-6 overflow-auto pb-4">
+      <div className="flex flex-col gap-6 pb-4">
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-4">
-            <Panel title="Local profile">
+            <Panel title="Local profile" scrollable>
               <div className="flex items-center gap-4">
                 <div className="flex size-16 items-center justify-center rounded-full bg-elevated text-text-secondary">
                   <Icon name="user" size={32} />
@@ -193,17 +193,28 @@ export function AccountLicensePage() {
 function Panel({
   title,
   children,
+  scrollable = false,
 }: {
   readonly title: string;
   readonly children: React.ReactNode;
+  readonly scrollable?: boolean;
 }) {
   return (
     <section
       aria-label={title}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-6"
+      className="flex flex-col rounded-lg border border-border bg-surface p-6"
     >
       <h3 className="text-[16px] font-semibold text-text">{title}</h3>
-      {children}
+      <div
+        className={[
+          "mt-3 flex flex-col gap-3",
+          scrollable ? "max-h-[280px] overflow-y-auto overscroll-contain pr-1" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {children}
+      </div>
     </section>
   );
 }
