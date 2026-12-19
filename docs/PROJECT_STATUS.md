@@ -3,7 +3,7 @@
 > Update at the end of every milestone. Keep it short and current.
 
 **Last updated:** 2026-12-19
-**Phase:** **Sprint 14 Account & License code complete** (M10 half) · Pricing page next · manual QA pending across Sprints 9–13
+**Phase:** **Sprint 14 code complete** (M10) · human visual/desktop QA pending · manual QA pending across Sprints 9–13
 
 ## Figma access
 
@@ -133,13 +133,15 @@ failures keep the source. A third-party notice/provenance file ships in the bund
 **Manual QA pending:** real per-codec output, tagged audio cover art, and missing-FFmpeg behavior in the desktop app.
 **Distribution blocker:** no FFmpeg binary is bundled; ADR-009 must be superseded before public distribution.
 
-**Milestone 10 — Sprint 14 Account & License code complete (2026-12-19).** The Account screen is a local/free surface
-with no account, price, launch date, checkout, telemetry, or network call. Rust exposes `get_entitlement` with the
-approved `{ free, local, maxConcurrent: 4, audioConversion: true, bulkActions: false }` value; the only page-load IPC
-calls are `get_entitlement` and `get_app_info`. Future Sign in and Activate rows are disabled, out of the tab order,
-and carry tooltip reasons. Bundled third-party notices open in a local dialog, preserving the two-call allowlist.
-**Pending:** Pricing page (verbatim Figma copy, period toggle, disabled CTAs, zero-invoke assertions) and human pixel
-review of frame `3:940`.
+**Milestone 10 — Sprint 14 code complete (2026-12-19).** The Account screen is a local/free surface with no account,
+price, launch date, checkout, telemetry, or network call. Rust exposes `get_entitlement` with the approved
+`{ free, local, maxConcurrent: 4, audioConversion: true, bulkActions: false }` value; the only page-load IPC calls are
+`get_entitlement` and `get_app_info`. Future Sign in and Activate rows are disabled, out of the tab order, and carry
+tooltip reasons. Bundled third-party notices open in a local dialog, preserving the two-call allowlist. The Pricing
+page is static presentation data with verbatim Figma mirror copy (`3:7345`/`3:7549`/`3:7753`/`3:7845`), a
+Monthly/Yearly presentation toggle, disabled purchase/billing CTAs (tooltip + accessible reason, `tabIndex={-1}`), and
+no IPC/fetch/payment SDK/waitlist/checkout. Route tests assert zero `invoke` and zero `fetch`.
+**Pending:** human pixel review of `3:940` and pricing mirrors/canonicals, and desktop Account → Pricing → back QA.
 
 **Sprint cadence:** 18 one-week sprints at 25–30 focused hours each. Projected v1.0-rc1 ≈ week of 2027-04-05
 (mid-April 2027 with the holiday buffer). Cut lines and the full breakdown are in `roadmap/SPRINT_PLAN.md`.
@@ -269,6 +271,22 @@ review of frame `3:940`.
 | New dependencies | Rust `url` 2, `uuid` 1 (`v4`), `percent-encoding` 2. **No new JS runtime packages** |
 | Visual caveat | Raster screenshots remain unreadable by the audit model; geometry/copy come from `get_design_context`. Human image review still pending |
 
+## Sprint 14 evidence (verified)
+
+| Check | Result |
+|---|---|
+| `pnpm format:check` | pass (Prettier 3; 4 pre-existing route files reformatted to clear gate) |
+| `pnpm typecheck` | pass (`tsc --noEmit`, TS 6 strict) |
+| `pnpm lint` | pass (ESLint 10, zero warnings) |
+| `pnpm test` | pass — **178/178 across 30 files** (includes 6 new Future Pricing route tests) |
+| `pnpm build` | pass — Vite 8 production build (CSS 37.46 kB gzip 8.32, JS 466.76 kB gzip 135.75) |
+| `cargo fmt -- --check` | pass |
+| `cargo clippy --all-targets -- -D warnings` | pass |
+| `cargo test` | pass — **49/49** |
+| `engine/.venv/bin/python -m pytest engine/tests` | pass — **69/69** |
+| Pricing route assertions | zero `invoke`, zero `fetch`; no payment SDK/waitlist/checkout/email capture; disabled CTAs carry tooltip + accessible reason; Monthly/Yearly toggle is presentation-only |
+| Visual caveat | Pricing copy/layout extracted from Figma mirrors `3:7345`/`3:7549`/`3:7753`/`3:7845` (canonical `3:380`/`3:472`/`3:564`/`3:656` were sparse). Human/image-capable pixel review and desktop QA remain pending. |
+
 ## Sprint 8 evidence (verified)
 
 | Check | Result |
@@ -340,6 +358,9 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 - Sprint 7 deviations recorded in `docs/pages/02-new-download/ACCEPTANCE_CRITERIA.md`: engine-unavailable desktop
   analysis; collapsed format/quality sections; inferred audio targets; ready-state “Analyze another link”; readable
   output filename; Download-as-retry; `?job=` highlight deferred to Sprint 9.
+- Sprint 14 pricing copy/layout was extracted from prototype mirrors `3:7345`/`3:7549`/`3:7753`/`3:7845` because the
+  canonical frames `3:380`/`3:472`/`3:564`/`3:656` returned sparse shell content through `get_design_context`; human
+  visual parity review is still required.
 - Sprint 8 deviation: downloads stage in a hidden `.vydexio-<jobId>` directory instead of a `<jobId>.part` file because
   yt-dlp strips a trailing `.part` from its output template; `mediaKind` is advisory on the `download` wire schema;
   `engine/**` is excluded from ESLint (the Python venv ships a JS file).
@@ -363,13 +384,13 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 
 ## Next task
 
-1. **Sprint 14 — Pricing (M10 closeout).** Implement `08-future-pricing` from Figma with verbatim copy, period toggle,
-   disabled CTAs, and zero-invoke/zero-fetch assertions. No payment SDK, waitlist, or network surface.
-2. **Sprint 14 manual QA.** Human pixel pass on `3:940` and sidebar profile → Account → Pricing in the running desktop
-   app; record results in `docs/pages/07-account-license/ACCEPTANCE_CRITERIA.md`.
-3. **Sprints 9–13 manual QA.** Verify queue recovery/events, history rows, library indexing, settings persistence,
+1. **Sprint 14 manual QA.** Human pixel pass on Account `3:940` and Pricing mirrors/canonicals
+   (`3:380`/`3:472`/`3:564`/`3:656`, mirrors `3:7345`/`3:7549`/`3:7753`/`3:7845`) and sidebar/profile → Account →
+   Pricing → back in the running desktop app; record results in the Account/Pricing acceptance logs.
+2. **Sprints 9–13 manual QA.** Verify queue recovery/events, history rows, library indexing, settings persistence,
    fresh downloads with audio, real per-codec FFmpeg output, tagged-audio cover art, and missing-FFmpeg behavior after a
    full app restart. Previously downloaded broken files cannot be repaired in place.
-4. Run a human/image-capable pixel pass on Overview, New Download, Queue, History, Library, Settings, and Account frames
-   (Blockers #1).
+3. **Sprint 15 — Hardening.** Start the a11y/error/performance/audit sweep after QA evidence is recorded.
+4. Run a human/image-capable pixel pass on Overview, New Download, Queue, History, Library, Settings, Account, and
+   Pricing frames (Blockers #1).
 5. Keep `cargo clean` in the routine loop: `target/` reaches 5–10 GB and the disk has ~14 GiB free.

@@ -105,7 +105,9 @@ export function SettingsPage() {
     mutationFn: () => invokeCommand<Settings>("choose_download_folder"),
     onSuccess: async (next) => {
       setFolderError(null);
-      setDraftOverride((current) => (current ? { ...current, downloadFolder: next.downloadFolder } : next));
+      setDraftOverride((current) =>
+        current ? { ...current, downloadFolder: next.downloadFolder } : next,
+      );
       await queryClient.invalidateQueries({ queryKey: ["settings"] });
       await queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       toast({ title: "Download folder updated", tone: "success" });
@@ -135,7 +137,9 @@ export function SettingsPage() {
     const next = { ...draft, theme: nextTheme };
     setDraftOverride(next);
     try {
-      const result = await invokeCommand<Settings>("update_settings", { patch: { theme: nextTheme } });
+      const result = await invokeCommand<Settings>("update_settings", {
+        patch: { theme: nextTheme },
+      });
       setDraftOverride((current) => (current ? { ...current, theme: result.theme } : result));
       await queryClient.invalidateQueries({ queryKey: ["settings"] });
     } catch (error) {
@@ -208,7 +212,11 @@ export function SettingsPage() {
           <Button onClick={() => setConfirmReset(true)} variant="secondary">
             Reset
           </Button>
-          <Button disabled={!dirty || saveMutation.isPending} loading={saveMutation.isPending} onClick={onSave}>
+          <Button
+            disabled={!dirty || saveMutation.isPending}
+            loading={saveMutation.isPending}
+            onClick={onSave}
+          >
             Save changes
           </Button>
         </div>
@@ -217,21 +225,32 @@ export function SettingsPage() {
       <div className="mt-8 flex min-h-0 flex-1 flex-col gap-6 overflow-auto pb-4">
         <section className="rounded-lg border border-border bg-surface p-6">
           <h3 className="text-[16px] font-semibold text-text">Processing</h3>
-          <p className="mt-1 text-[12px] text-text-secondary">How downloads are handled by default.</p>
+          <p className="mt-1 text-[12px] text-text-secondary">
+            How downloads are handled by default.
+          </p>
           <div className="mt-5 space-y-5">
-            <Row label="Simultaneous downloads" description="Higher values use more bandwidth and CPU. Applies to new jobs.">
+            <Row
+              label="Simultaneous downloads"
+              description="Higher values use more bandwidth and CPU. Applies to new jobs."
+            >
               <div className="w-[220px]">
                 <Select
                   aria-label="Simultaneous downloads"
                   onChange={(e) =>
-                    setDraftOverride({ ...draft, concurrency: Number(e.target.value) as Settings["concurrency"] })
+                    setDraftOverride({
+                      ...draft,
+                      concurrency: Number(e.target.value) as Settings["concurrency"],
+                    })
                   }
                   options={CONCURRENCY_OPTIONS}
                   value={String(draft.concurrency)}
                 />
               </div>
             </Row>
-            <Row label="Default video quality" description="Used as the preselection in New Download.">
+            <Row
+              label="Default video quality"
+              description="Used as the preselection in New Download."
+            >
               <div className="w-[220px]">
                 <Select
                   aria-label="Default video quality"
@@ -246,7 +265,10 @@ export function SettingsPage() {
                 />
               </div>
             </Row>
-            <Row label="Default audio format" description="Used as the preselection for audio conversion.">
+            <Row
+              label="Default audio format"
+              description="Used as the preselection for audio conversion."
+            >
               <div className="w-[220px]">
                 <Select
                   aria-label="Default audio format"
@@ -266,14 +288,20 @@ export function SettingsPage() {
 
         <section className="rounded-lg border border-border bg-surface p-6">
           <h3 className="text-[16px] font-semibold text-text">Storage</h3>
-          <p className="mt-1 text-[12px] text-text-secondary">Where files are stored and how temp files are handled.</p>
+          <p className="mt-1 text-[12px] text-text-secondary">
+            Where files are stored and how temp files are handled.
+          </p>
           <div className="mt-5 space-y-5">
             <Row label="Download folder" description="Changing this does not move existing files.">
               <div className="flex w-[420px] items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <Input aria-label="Download folder" readOnly value={draft.downloadFolder} />
                 </div>
-                <Button loading={folderMutation.isPending} onClick={() => folderMutation.mutate()} variant="secondary">
+                <Button
+                  loading={folderMutation.isPending}
+                  onClick={() => folderMutation.mutate()}
+                  variant="secondary"
+                >
                   Change
                 </Button>
               </div>
@@ -283,7 +311,10 @@ export function SettingsPage() {
                 {folderError}
               </p>
             ) : null}
-            <Row label="Keep temporary files" description="Keep partial/temp files after downloads finish or fail.">
+            <Row
+              label="Keep temporary files"
+              description="Keep partial/temp files after downloads finish or fail."
+            >
               <Switch
                 aria-label="Keep temporary files"
                 checked={draft.keepTempFiles}
@@ -319,7 +350,10 @@ export function SettingsPage() {
                 />
               </div>
             </Row>
-            <Row label="Auto-index library" description="Index completed downloads into the local library.">
+            <Row
+              label="Auto-index library"
+              description="Index completed downloads into the local library."
+            >
               <Switch
                 aria-label="Auto-index library"
                 checked={draft.autoIndexLibrary}
@@ -333,7 +367,10 @@ export function SettingsPage() {
                 onChange={(checked) => setDraftOverride({ ...draft, notifications: checked })}
               />
             </Row>
-            <Row label="Check for updates" description="Check for updates when available (no auto-install).">
+            <Row
+              label="Check for updates"
+              description="Check for updates when available (no auto-install)."
+            >
               <Switch
                 aria-label="Check for updates"
                 checked={draft.checkUpdates}
@@ -345,15 +382,29 @@ export function SettingsPage() {
 
         <section className="rounded-lg border border-border bg-surface p-6">
           <h3 className="text-[16px] font-semibold text-text">About & legal</h3>
-          <p className="mt-1 text-[12px] text-text-secondary">Version and local workspace information.</p>
+          <p className="mt-1 text-[12px] text-text-secondary">
+            Version and local workspace information.
+          </p>
           <div className="mt-5 space-y-3 text-[13px]">
             <InfoRow label="Version" value={appInfoQuery.data?.version ?? "—"} />
-            <InfoRow label="Platform" value={appInfoQuery.data ? `${appInfoQuery.data.os} (${appInfoQuery.data.arch})` : "—"} />
-            <InfoRow label="Storage used by library" value={formatBytes(storageQuery.data?.libraryBytes ?? 0)} />
-            <InfoRow label="Download folder size" value={formatBytes(storageQuery.data?.downloadFolderBytes ?? 0)} />
+            <InfoRow
+              label="Platform"
+              value={
+                appInfoQuery.data ? `${appInfoQuery.data.os} (${appInfoQuery.data.arch})` : "—"
+              }
+            />
+            <InfoRow
+              label="Storage used by library"
+              value={formatBytes(storageQuery.data?.libraryBytes ?? 0)}
+            />
+            <InfoRow
+              label="Download folder size"
+              value={formatBytes(storageQuery.data?.downloadFolderBytes ?? 0)}
+            />
           </div>
           <p className="mt-5 text-[12px] text-text-secondary">
-            Vydexio is for personal, authorized media only. Do not use it to bypass DRM, paywalls, logins, or access controls.
+            Vydexio is for personal, authorized media only. Do not use it to bypass DRM, paywalls,
+            logins, or access controls.
           </p>
         </section>
       </div>

@@ -10,7 +10,8 @@ export function pickPatch(draft: Settings, saved: Settings): SettingsPatch {
   if (draft.defaultAudioFormat !== saved.defaultAudioFormat)
     patch.defaultAudioFormat = draft.defaultAudioFormat;
   if (draft.keepTempFiles !== saved.keepTempFiles) patch.keepTempFiles = draft.keepTempFiles;
-  if (draft.autoIndexLibrary !== saved.autoIndexLibrary) patch.autoIndexLibrary = draft.autoIndexLibrary;
+  if (draft.autoIndexLibrary !== saved.autoIndexLibrary)
+    patch.autoIndexLibrary = draft.autoIndexLibrary;
   if (draft.notifications !== saved.notifications) patch.notifications = draft.notifications;
   if (draft.checkUpdates !== saved.checkUpdates) patch.checkUpdates = draft.checkUpdates;
   return patch;

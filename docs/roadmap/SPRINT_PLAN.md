@@ -432,19 +432,24 @@ remove the staged file. `thumbnail()` uses `-map 0:v:0`, so it reads a video fra
 
 ---
 
-### Sprint 14 — Account and Pricing (M10) — half sprint — **Account code complete (2026-12-19)**
+### Sprint 14 — Account and Pricing (M10) — half sprint — **CODE COMPLETE (2026-12-19), human review pending**
 
 **Goal:** honest commercial surface, zero payment.
 
 - [x] `get_entitlement` local static value
 - [x] Account page rows; disabled actions with reasons; assurance block
-- [ ] Pricing page with **verbatim** Figma copy; period toggle; disabled CTAs
-- [ ] Zero-invoke/zero-fetch assertions on the Pricing route
+- [x] Pricing page with **verbatim** Figma copy; period toggle; disabled CTAs
+- [x] Zero-invoke/zero-fetch assertions on the Pricing route
 
 **Notes:** Account uses only `get_entitlement` and `get_app_info`; bundled legal notices are imported at build time
-so no third runtime IPC call is needed. Local entitlement is `{ free, local, 4, audioConversion, no bulk }`.
-**Exit:** no price invented, no SDK added, "planned" visible above the fold.
-**Risk:** temptation to add a waitlist — that's a network + privacy surface; don't.
+so no third runtime IPC call is needed. Local entitlement is `{ free, local, 4, audioConversion, no bulk }`. Pricing is
+static presentation data (`pricing-model.ts`) with no IPC/backend/network import; four Figma cards (Free, Pro Monthly,
+Pro Yearly, Lifetime) use verbatim mirror copy (`3:7345`/`3:7549`/`3:7753`/`3:7845`) because canonical
+`3:380`/`3:472`/`3:564`/`3:656` return sparse shell content. Purchase CTAs and the billing row are disabled
+(`tabIndex={-1}`, tooltip + `aria-label`) with the documented "not available yet" reason (ADR-010).
+**Exit (code):** no price/date/discount invented, no payment SDK, no waitlist/checkout, "planned / coming soon" visible
+above the fold, and route tests assert zero `invoke`/zero `fetch`. **Pending:** human pixel review of `3:940` and
+`3:7345`/`3:7549`/`3:7845`, and desktop Account → Pricing → back QA.
 
 ---
 

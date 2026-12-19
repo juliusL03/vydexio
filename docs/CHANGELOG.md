@@ -3,7 +3,7 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
-## [Unreleased] — Sprint 14 Account & License code complete (2026-12-19)
+## [Unreleased] — Sprint 14 complete (2026-12-19)
 
 ### Added
 - Account & License screen (`src/routes/account-license/`): local/free plan card, guest profile, device rows, disabled
@@ -13,18 +13,28 @@ No release has shipped yet.
   `{ free, local, maxConcurrent: 4, audioConversion: true, bulkActions: false }` from `Entitlement::default()`.
 - `account-model.ts` pure mapping for plan copy, truthful feature rows, OS display, and diagnostics formatting; unit
   and route tests for entitlement mapping, disabled actions, zero-fetch/zero-extra-IPCs, links, clipboard, and notices.
+- Future Pricing screen (`src/routes/future-pricing/`): static plan cards (Free, Pro Monthly, Pro Yearly, Lifetime),
+  Monthly/Yearly presentation toggle, comparison matrix, availability notice, disabled future billing row, and verbatim
+  Figma mirror copy (`3:7345`/`3:7549`/`3:7753`/`3:7845`). No IPC, no fetch, no payment SDK, no waitlist, no checkout.
+- `future-pricing.test.tsx`: zero-invoke/zero-fetch mount+toggle assertion, verbatim copy/no-price/date/email checks,
+  disabled CTA semantics (`tabIndex={-1}`, tooltip + accessible reason), internal-link-only assertions, and Account →
+  Pricing → toggle → back route flow.
 
 ### Changed
 - Browser fixtures now expose `get_entitlement` and use the approved feature values in bootstrap.
-- Page spec accepts the bundled-notice dialog instead of a third `open_file` call: `open_file` stays media-only and the
-  page-load IPC allowlist remains `get_entitlement` + `get_app_info`.
+- Account page spec accepts the bundled-notice dialog instead of a third `open_file` call: `open_file` stays media-only
+  and the page-load IPC allowlist remains `get_entitlement` + `get_app_info`.
+- Pricing page spec/acceptance log updated with code-verified results; visual parity remains pending.
 
 ### Notes
-- Gates: `pnpm typecheck`, `pnpm lint`, `pnpm test` (172/172), `pnpm build`, `cargo fmt --check`,
-  `cargo clippy --all-targets -- -D warnings`, `cargo test` (49/49) green. A gallery timeout on the first parallel run
-  was load-related; the isolated full JS rerun passed.
-- Human pixel review of frame `3:940` and desktop profile → Account → Pricing E2E are still pending.
-- Pricing (`08-future-pricing`) remains the next separate page task.
+- Gates (2026-12-19): `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm test` (178/178), `pnpm build`,
+  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (49/49),
+  `engine/.venv/bin/python -m pytest engine/tests` (69/69) green.
+- Formatting-only fixes were applied to 4 pre-existing route files (`media-library/index.tsx`,
+  `new-download/VideoFormatList.tsx`, `settings/index.tsx`, `settings/settings-model.ts`) to clear `format:check`.
+- Human pixel review is still pending for Account `3:940` and Pricing mirrors/canonicals
+  (`3:380`/`3:472`/`3:564`/`3:656`, mirrors `3:7345`/`3:7549`/`3:7753`/`3:7845`). Desktop QA is still pending for
+  Account → Pricing navigation and the Sprints 9–13 manual checks listed in `PROJECT_STATUS.md`.
 
 ## [Unreleased] — Sprint 13 code complete (2026-12-19)
 

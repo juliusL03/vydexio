@@ -71,7 +71,6 @@ export function VideoFormatList({ formats, selectedId, onSelect }: VideoFormatLi
                         Recommended
                       </span>
                     )}
-
                   </div>
                   {details && <p className="text-caption text-text-secondary">{details}</p>}
                 </div>
@@ -81,8 +80,6 @@ export function VideoFormatList({ formats, selectedId, onSelect }: VideoFormatLi
           })}
         </div>
       </div>
-
-
 
       <p className="text-caption text-text-secondary">
         Only source-provided options are shown. Lower resolutions appear only when the source offers

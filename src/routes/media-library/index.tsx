@@ -335,7 +335,14 @@ export function MediaLibraryPage() {
                     <MenuItem disabled={item.missing} onSelect={() => void revealPath(item)}>
                       Reveal in folder
                     </MenuItem>
-                    <MenuItem onSelect={() => void navigator.clipboard.writeText(item.path).then(() => toast({ title: "Path copied", tone: "success" })).catch(() => toast({ title: "Could not copy path.", tone: "danger" }))}>
+                    <MenuItem
+                      onSelect={() =>
+                        void navigator.clipboard
+                          .writeText(item.path)
+                          .then(() => toast({ title: "Path copied", tone: "success" }))
+                          .catch(() => toast({ title: "Could not copy path.", tone: "danger" }))
+                      }
+                    >
                       Copy path
                     </MenuItem>
                     <MenuItem disabled={!canPreview(item)} onSelect={() => setPreview(item)}>
@@ -362,8 +369,18 @@ export function MediaLibraryPage() {
                     <MediaThumb
                       label={item.title}
                       className="h-33 w-full"
-                      kind={item.mediaKind === "image" ? "image" : item.mediaKind === "audio" ? "audio" : "video"}
-                      src={item.thumbnailPath && !item.missing ? mediaSrc(item.thumbnailPath) : undefined}
+                      kind={
+                        item.mediaKind === "image"
+                          ? "image"
+                          : item.mediaKind === "audio"
+                            ? "audio"
+                            : "video"
+                      }
+                      src={
+                        item.thumbnailPath && !item.missing
+                          ? mediaSrc(item.thumbnailPath)
+                          : undefined
+                      }
                     />
                     {formatDuration(item.durationSec) ? (
                       <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">
@@ -371,7 +388,10 @@ export function MediaLibraryPage() {
                       </span>
                     ) : null}
                     {item.missing ? (
-                      <div className="absolute inset-0 rounded-md bg-surface/40" aria-hidden="true" />
+                      <div
+                        className="absolute inset-0 rounded-md bg-surface/40"
+                        aria-hidden="true"
+                      />
                     ) : null}
                   </div>
                 }
@@ -398,8 +418,16 @@ export function MediaLibraryPage() {
                   <MediaThumb
                     label={item.title}
                     className="h-10 w-16 shrink-0"
-                    kind={item.mediaKind === "image" ? "image" : item.mediaKind === "audio" ? "audio" : "video"}
-                    src={item.thumbnailPath && !item.missing ? mediaSrc(item.thumbnailPath) : undefined}
+                    kind={
+                      item.mediaKind === "image"
+                        ? "image"
+                        : item.mediaKind === "audio"
+                          ? "audio"
+                          : "video"
+                    }
+                    src={
+                      item.thumbnailPath && !item.missing ? mediaSrc(item.thumbnailPath) : undefined
+                    }
                   />
                   <div className="min-w-0">
                     <button
@@ -425,7 +453,9 @@ export function MediaLibraryPage() {
                 <span className="text-[12px] text-text-secondary">
                   {formatDuration(item.durationSec) ?? "—"}
                 </span>
-                <span className="text-[12px] text-text-secondary">{formatDateTime(item.addedAt)}</span>
+                <span className="text-[12px] text-text-secondary">
+                  {formatDateTime(item.addedAt)}
+                </span>
                 <div className="flex justify-end">
                   <Menu
                     label={`Actions for ${item.title}`}
@@ -445,7 +475,14 @@ export function MediaLibraryPage() {
                     <MenuItem disabled={item.missing} onSelect={() => void revealPath(item)}>
                       Reveal in folder
                     </MenuItem>
-                    <MenuItem onSelect={() => void navigator.clipboard.writeText(item.path).then(() => toast({ title: "Path copied", tone: "success" })).catch(() => toast({ title: "Could not copy path.", tone: "danger" }))}>
+                    <MenuItem
+                      onSelect={() =>
+                        void navigator.clipboard
+                          .writeText(item.path)
+                          .then(() => toast({ title: "Path copied", tone: "success" }))
+                          .catch(() => toast({ title: "Could not copy path.", tone: "danger" }))
+                      }
+                    >
                       Copy path
                     </MenuItem>
                     <MenuItem disabled={!canPreview(item)} onSelect={() => setPreview(item)}>
@@ -534,11 +571,7 @@ export function MediaLibraryPage() {
         {preview && !preview.missing ? (
           <div className="overflow-hidden rounded-md bg-black/5">
             {preview.mediaKind === "video" ? (
-              <video
-                className="max-h-[60vh] w-full"
-                controls
-                src={mediaSrc(preview.path)}
-              />
+              <video className="max-h-[60vh] w-full" controls src={mediaSrc(preview.path)} />
             ) : preview.mediaKind === "audio" ? (
               <div className="p-6">
                 <audio className="w-full" controls src={mediaSrc(preview.path)} />
