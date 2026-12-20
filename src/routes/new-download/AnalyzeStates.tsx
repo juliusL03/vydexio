@@ -72,7 +72,10 @@ function errorCopy(error: AppError | undefined): {
   const detail = error?.detail?.trim();
   return {
     title: "Couldn’t check that link",
-    body: detail || error?.message || "The link could not be reached. Check your connection and try again.",
+    body:
+      detail ||
+      error?.message ||
+      "The link could not be reached. Check your connection and try again.",
     guidance: "Your connection may have dropped. Retrying is safe.",
   };
 }
