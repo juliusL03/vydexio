@@ -183,9 +183,30 @@ fn system_python_names() -> &'static [&'static str] {
     &["python3.12", "python3", "python"]
 }
 
+fn common_binary_dirs() -> Vec<PathBuf> {
+    // GUI apps on macOS do not inherit the user's shell PATH, so Homebrew
+    // locations must be checked explicitly. These are harmless fallbacks.
+    let mut dirs = Vec::new();
+    if let Some(path) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path));
+    }
+    for candidate in [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/usr/bin",
+        "/bin",
+        "/opt/local/bin",
+    ] {
+        let dir = PathBuf::from(candidate);
+        if !dirs.iter().any(|existing| existing == &dir) {
+            dirs.push(dir);
+        }
+    }
+    dirs
+}
+
 fn find_in_path(names: &[&str]) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    let directories: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    let directories = common_binary_dirs();
 
     for name in names {
         for directory in &directories {

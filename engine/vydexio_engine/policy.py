@@ -183,8 +183,32 @@ def refusal_from_text(text: str) -> Refusal | None:
     return None
 
 
+_URL_RE = re.compile(r"https?://[^\s\"'<>]+")
+_HTTP_ERROR = re.compile(r"HTTP\s+Error\s+(\d{3})", re.I)
+
+
+def _redact_detail(text: str) -> str | None:
+    if not text:
+        return None
+
+    def repl(match: re.Match[str]) -> str:
+        value = match.group(0)
+        host = re.match(r"^(https?://[^/?#]+)", value)
+        return (host.group(1) + "/…") if host else "https://…"
+
+    lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
+    if not lines:
+        return None
+    # Prefer the last ERROR line; yt-dlp usually puts the actionable message last.
+    picked = next((line for line in reversed(lines) if line.lower().startswith("error")), lines[-1])
+    picked = _URL_RE.sub(repl, picked)
+    return picked[:500]
+
+
 def error_from_text(text: str) -> EngineError:
     """Maps a non-refusal yt-dlp failure to a stable engine error."""
+
+    detail = _redact_detail(text)
 
     refusal = refusal_from_text(text)
     if refusal is not None:
@@ -193,37 +217,43 @@ def error_from_text(text: str) -> EngineError:
                 "E_NO_FORMATS",
                 "That link does not expose a downloadable format.",
                 retryable=False,
+                detail=detail,
             )
         if refusal.state == "unavailable":
             return EngineError(
                 "E_NOT_FOUND",
                 "That media is no longer available.",
                 retryable=False,
+                detail=detail,
             )
         return {
             "drm": EngineError(
                 "E_DRM",
                 "This source restricts downloads with DRM.",
                 retryable=False,
+                detail=detail,
             ),
             "auth": EngineError(
                 "E_AUTH_REQUIRED",
                 "This source requires an account to download.",
                 retryable=False,
+                detail=detail,
             ),
             "geo": EngineError(
                 "E_GEO_BLOCKED",
                 "This media is not available in your region.",
                 retryable=False,
+                detail=detail,
             ),
             "paywall": EngineError(
                 "E_PAYWALL",
                 "This media requires a paid account.",
                 retryable=False,
+                detail=detail,
             ),
         }.get(
             refusal.reason or "",
-            EngineError("E_INTERNAL", "The source refused the download.", retryable=False),
+            EngineError("E_INTERNAL", "The source refused the download.", retryable=False, detail=detail),
         )
 
     if _RATE_LIMIT.search(text):
@@ -231,35 +261,60 @@ def error_from_text(text: str) -> EngineError:
             "E_RATE_LIMITED",
             "The source is rate limiting requests. Try again in a moment.",
             retryable=True,
+            detail=detail,
         )
     if _DISK.search(text):
         return EngineError(
             "E_DISK_FULL",
             "There is not enough free space to save this file.",
             retryable=False,
+            detail=detail,
         )
     if _PERMISSION.search(text):
         return EngineError(
             "E_PERMISSION",
             "The destination folder could not be written to.",
             retryable=False,
+            detail=detail,
         )
     if _FFMPEG.search(text):
         return EngineError(
             "E_FFMPEG",
             "The media could not be processed.",
             retryable=True,
+            detail=detail,
         )
     if _TIMEOUT.search(text):
         return EngineError(
             "E_TIMEOUT",
             "The source took too long to respond.",
             retryable=True,
+            detail=detail,
         )
+
+    http_error = _HTTP_ERROR.search(text)
+    if http_error:
+        status = http_error.group(1)
+        if status == "403":
+            return EngineError(
+                "E_NETWORK",
+                "The source denied the request (HTTP 403).",
+                retryable=True,
+                detail=detail,
+            )
+        if status == "401":
+            return EngineError(
+                "E_AUTH_REQUIRED",
+                "This source requires an account to download.",
+                retryable=False,
+                detail=detail,
+            )
+
     return EngineError(
         "E_NETWORK",
         "The source could not be reached.",
         retryable=True,
+        detail=detail,
     )
 
 

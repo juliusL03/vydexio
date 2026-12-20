@@ -69,9 +69,10 @@ function errorCopy(error: AppError | undefined): {
         "The local analyzer arrives with the download engine. Nothing is downloaded until you choose a format.",
     };
   }
+  const detail = error?.detail?.trim();
   return {
     title: "Couldn’t check that link",
-    body: error?.message ?? "The link could not be reached. Check your connection and try again.",
+    body: detail || error?.message || "The link could not be reached. Check your connection and try again.",
     guidance: "Your connection may have dropped. Retrying is safe.",
   };
 }

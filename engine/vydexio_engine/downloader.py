@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import signal
 import subprocess
 import threading
@@ -275,6 +276,11 @@ class DownloadManager:
             "-o",
             str(job.work_dir / _STAGED_NAME),
         ]
+        ffmpeg = os.environ.get("VYDEXIO_FFMPEG") or shutil.which("ffmpeg")
+        if ffmpeg:
+            # yt-dlp needs ffmpeg for merging separate video+audio streams and
+            # for some post-processing. The GUI app may not inherit shell PATH.
+            arguments.extend(["--ffmpeg-location", ffmpeg])
         if job.resume:
             arguments.append("--continue")
         if job.format_id and job.format_id != "original":
