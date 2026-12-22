@@ -76,7 +76,7 @@ describe("Composed menus", () => {
     await userEvent.click(screen.getByRole("button", { name: "File actions" }));
 
     expect(screen.getAllByRole("menuitem")).toHaveLength(5);
-    expect(screen.getByRole("menuitem", { name: "Delete local file…" })).toHaveClass("text-error");
+    expect(screen.getByRole("menuitem", { name: "Delete local file…" })).toHaveClass("text-danger");
   });
 
   it("renders the seven date and sort options", async () => {

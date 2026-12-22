@@ -138,7 +138,7 @@ export function Menu({
         <div
           aria-label={label}
           className={cx(
-            "absolute top-full z-50 mt-2 flex flex-col rounded-lg border border-border bg-elevated",
+            "absolute top-full z-50 mt-2 flex min-w-[180px] flex-col gap-1 rounded-lg border border-border bg-elevated p-1.5 shadow-lg",
             align === "end" ? "right-0" : "left-0",
             panelClassName,
           )}
@@ -176,10 +176,10 @@ export function MenuItem({
   return (
     <button
       className={cx(
-        "flex w-full items-center gap-4 rounded-sm px-2 text-left text-label transition-colors duration-[120ms]",
-        "hover:bg-border focus-visible:bg-border focus-visible:outline-none",
+        "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] transition-colors duration-[120ms]",
+        "hover:bg-selection focus-visible:bg-selection focus-visible:outline-none",
         "disabled:pointer-events-none disabled:opacity-50",
-        tone === "danger" ? "text-error" : "text-text",
+        tone === "danger" ? "text-danger" : "text-text",
         className,
       )}
       disabled={disabled}
@@ -193,9 +193,9 @@ export function MenuItem({
     >
       {icon && (
         <Icon
-          className={tone === "danger" ? "text-error" : "text-text-secondary"}
+          className={tone === "danger" ? "text-danger" : "text-text-secondary"}
           name={icon}
-          size={18}
+          size={16}
         />
       )}
       {children}

@@ -325,7 +325,7 @@ export function PlaylistsPage() {
                     >
                       Rename
                     </MenuItem>
-                    <MenuItem tone="danger" onSelect={() => deleteMutation.mutate(selected.id)}>
+                    <MenuItem icon="trash" tone="danger" onSelect={() => deleteMutation.mutate(selected.id)}>
                       Delete {kindLabel(selected.kind).toLowerCase()}
                     </MenuItem>
                   </Menu>

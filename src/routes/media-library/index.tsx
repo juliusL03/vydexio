@@ -319,25 +319,38 @@ export function MediaLibraryPage() {
               <MediaCard
                 key={item.id}
                 actions={
-                  <Menu
-                    label={`Actions for ${item.title}`}
-                    trigger={
-                      <button
-                        aria-label={`Actions for ${item.title}`}
-                        className="inline-flex size-8 items-center justify-center rounded-sm text-text-secondary hover:text-text"
-                        type="button"
-                      >
-                        <Icon name="menu-more" size={18} />
-                      </button>
-                    }
-                  >
-                    <MenuItem disabled={item.missing} onSelect={() => void openPath(item)}>
+                  <div className="flex items-center gap-1">
+                    <button
+                      aria-label={item.missing ? `Remove ${item.title}` : `Delete ${item.title}`}
+                      className="inline-flex size-8 items-center justify-center rounded-sm text-text-secondary hover:text-danger"
+                      type="button"
+                      onClick={() =>
+                        item.missing ? removeMutation.mutate(item.id) : setConfirmDelete(item)
+                      }
+                      title={item.missing ? "Remove from library" : "Delete file"}
+                    >
+                      <Icon name="trash" size={16} />
+                    </button>
+                    <Menu
+                      label={`Actions for ${item.title}`}
+                      trigger={
+                        <button
+                          aria-label={`Actions for ${item.title}`}
+                          className="inline-flex size-8 items-center justify-center rounded-sm text-text-secondary hover:text-text"
+                          type="button"
+                        >
+                          <Icon name="menu-more" size={18} />
+                        </button>
+                      }
+                    >
+                    <MenuItem icon="file" disabled={item.missing} onSelect={() => void openPath(item)}>
                       Open
                     </MenuItem>
-                    <MenuItem disabled={item.missing} onSelect={() => void revealPath(item)}>
+                    <MenuItem icon="folder" disabled={item.missing} onSelect={() => void revealPath(item)}>
                       Reveal in folder
                     </MenuItem>
                     <MenuItem
+                      icon="copy"
                       onSelect={() =>
                         void navigator.clipboard
                           .writeText(item.path)
@@ -347,19 +360,20 @@ export function MediaLibraryPage() {
                     >
                       Copy path
                     </MenuItem>
-                    <MenuItem disabled={!canPreview(item)} onSelect={() => setPreview(item)}>
+                    <MenuItem icon="play" disabled={!canPreview(item)} onSelect={() => setPreview(item)}>
                       Preview
                     </MenuItem>
                     {item.missing ? (
-                      <MenuItem onSelect={() => removeMutation.mutate(item.id)}>
+                      <MenuItem icon="trash" onSelect={() => removeMutation.mutate(item.id)}>
                         Remove from library
                       </MenuItem>
                     ) : (
-                      <MenuItem tone="danger" onSelect={() => setConfirmDelete(item)}>
+                      <MenuItem icon="trash" tone="danger" onSelect={() => setConfirmDelete(item)}>
                         Delete file…
                       </MenuItem>
                     )}
-                  </Menu>
+                    </Menu>
+                  </div>
                 }
                 date={formatDateTime(item.addedAt)}
                 meta={metaLine(item)}
@@ -402,8 +416,8 @@ export function MediaLibraryPage() {
             ))}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-lg border border-border bg-surface">
-            <div className="grid grid-cols-[minmax(0,1.8fr)_120px_120px_140px_120px_44px] gap-3 border-b border-border px-4 py-3 text-[11px] font-medium uppercase tracking-[0.04em] text-text-secondary">
+          <div className="rounded-lg border border-border bg-surface">
+            <div className="grid grid-cols-[minmax(0,1.8fr)_120px_120px_140px_120px_72px] gap-3 border-b border-border px-4 py-3 text-[11px] font-medium uppercase tracking-[0.04em] text-text-secondary">
               <span>Title</span>
               <span>Kind</span>
               <span>Size</span>
@@ -414,7 +428,7 @@ export function MediaLibraryPage() {
             {items.map((item) => (
               <div
                 key={item.id}
-                className="grid grid-cols-[minmax(0,1.8fr)_120px_120px_140px_120px_44px] items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"
+                className="grid grid-cols-[minmax(0,1.8fr)_120px_120px_140px_120px_72px] items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <MediaThumb
@@ -458,7 +472,18 @@ export function MediaLibraryPage() {
                 <span className="text-[12px] text-text-secondary">
                   {formatDateTime(item.addedAt)}
                 </span>
-                <div className="flex justify-end">
+                <div className="flex items-center justify-end gap-1">
+                  <button
+                    aria-label={item.missing ? `Remove ${item.title}` : `Delete ${item.title}`}
+                    className="inline-flex size-8 items-center justify-center rounded-sm text-text-secondary hover:text-danger"
+                    type="button"
+                    onClick={() =>
+                      item.missing ? removeMutation.mutate(item.id) : setConfirmDelete(item)
+                    }
+                    title={item.missing ? "Remove from library" : "Delete file"}
+                  >
+                    <Icon name="trash" size={16} />
+                  </button>
                   <Menu
                     label={`Actions for ${item.title}`}
                     trigger={
@@ -471,13 +496,14 @@ export function MediaLibraryPage() {
                       </button>
                     }
                   >
-                    <MenuItem disabled={item.missing} onSelect={() => void openPath(item)}>
+                    <MenuItem icon="file" disabled={item.missing} onSelect={() => void openPath(item)}>
                       Open
                     </MenuItem>
-                    <MenuItem disabled={item.missing} onSelect={() => void revealPath(item)}>
+                    <MenuItem icon="folder" disabled={item.missing} onSelect={() => void revealPath(item)}>
                       Reveal in folder
                     </MenuItem>
                     <MenuItem
+                      icon="copy"
                       onSelect={() =>
                         void navigator.clipboard
                           .writeText(item.path)
@@ -487,15 +513,15 @@ export function MediaLibraryPage() {
                     >
                       Copy path
                     </MenuItem>
-                    <MenuItem disabled={!canPreview(item)} onSelect={() => setPreview(item)}>
+                    <MenuItem icon="play" disabled={!canPreview(item)} onSelect={() => setPreview(item)}>
                       Preview
                     </MenuItem>
                     {item.missing ? (
-                      <MenuItem onSelect={() => removeMutation.mutate(item.id)}>
+                      <MenuItem icon="trash" onSelect={() => removeMutation.mutate(item.id)}>
                         Remove from library
                       </MenuItem>
                     ) : (
-                      <MenuItem tone="danger" onSelect={() => setConfirmDelete(item)}>
+                      <MenuItem icon="trash" tone="danger" onSelect={() => setConfirmDelete(item)}>
                         Delete file…
                       </MenuItem>
                     )}

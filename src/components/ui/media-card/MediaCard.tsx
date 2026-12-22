@@ -49,7 +49,7 @@ export function MediaCard({
   return (
     <article
       className={cx(
-        "group flex flex-col gap-2.5 overflow-clip rounded-lg border border-border bg-surface p-3",
+        "group flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-3",
         className,
       )}
     >
@@ -66,7 +66,7 @@ export function MediaCard({
         thumbnail
       )}
 
-      <div className="flex items-start gap-4 overflow-clip">
+      <div className="flex items-start gap-4">
         <h3 className="min-w-0 flex-1 truncate text-label font-medium text-text">{title}</h3>
         {actions && (
           <div className="shrink-0 opacity-0 transition-opacity duration-[120ms] group-focus-within:opacity-100 group-hover:opacity-100">
