@@ -14,16 +14,21 @@ import link from "@/assets/icons/link.svg?raw";
 import list from "@/assets/icons/list.svg?raw";
 import menuMore from "@/assets/icons/menu-more.svg?raw";
 import music from "@/assets/icons/music.svg?raw";
+import next from "@/assets/icons/next.svg?raw";
 import pause from "@/assets/icons/pause.svg?raw";
 import play from "@/assets/icons/play.svg?raw";
 import plus from "@/assets/icons/plus.svg?raw";
+import previous from "@/assets/icons/previous.svg?raw";
 import refresh from "@/assets/icons/refresh.svg?raw";
 import search from "@/assets/icons/search.svg?raw";
 import settings from "@/assets/icons/settings.svg?raw";
 import shield from "@/assets/icons/shield.svg?raw";
+import shuffle from "@/assets/icons/shuffle.svg?raw";
 import sun from "@/assets/icons/sun.svg?raw";
 import trash from "@/assets/icons/trash.svg?raw";
 import user from "@/assets/icons/user.svg?raw";
+import volume from "@/assets/icons/volume.svg?raw";
+import volumeMute from "@/assets/icons/volume-mute.svg?raw";
 import warning from "@/assets/icons/warning.svg?raw";
 import x from "@/assets/icons/x.svg?raw";
 
@@ -50,16 +55,21 @@ const sources = {
   list,
   "menu-more": menuMore,
   music,
+  next,
   pause,
   play,
   plus,
+  previous,
   refresh,
   search,
   settings,
   shield,
+  shuffle,
   sun,
   trash,
   user,
+  volume,
+  "volume-mute": volumeMute,
   warning,
   x,
 } as const;

@@ -39,6 +39,12 @@ public distribution. **ADR-011** (unsigned artifacts) and **ADR-012** (Windows b
 
 ## Current implementation milestone
 
+**Unscheduled addition (2026-12-23) — Playlists / in-app player (code-complete, manual QA pending).** New
+spec-driven `/playlists` screen (no Figma frame; ADR-015) with local playlist/folder/jam collections (SQLite migration
+`0003_playlists.sql`), Tauri CRUD/list commands, and in-app audio/video playback (shuffle/previous/play/pause/next/mute/
+volume/seek, auto-continue). Verified: `pnpm typecheck`, `pnpm test` (178/178), `cargo fmt`, `cargo clippy -D warnings`,
+`cargo test` (50/50). Pending: manual desktop playback QA and a Figma frame/spec reconciliation.
+
 **Milestone 1 — Sprint 2 complete (2026-12-10).** The full shell is implemented: measured sidebar (wordmark, nav,
 storage, guest profile), 72px header with activity + icon buttons + platform controls, persistent local status bar,
 scrollable page container, roving-tabindex keyboard nav, and the responsive 1440/1280/1024 insets. No domain feature

@@ -487,6 +487,103 @@ pub struct UpdateSettingsArgs {
     pub patch: SettingsPatch,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PlaylistKind {
+    #[default]
+    Playlist,
+    Folder,
+    Jam,
+}
+
+impl PlaylistKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Playlist => "playlist",
+            Self::Folder => "folder",
+            Self::Jam => "jam",
+        }
+    }
+
+    pub fn from_db(value: &str) -> Self {
+        match value {
+            "folder" => Self::Folder,
+            "jam" => Self::Jam,
+            _ => Self::Playlist,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Playlist {
+    pub id: String,
+    pub name: String,
+    pub kind: PlaylistKind,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub item_count: u64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistItem {
+    pub id: String,
+    pub playlist_id: String,
+    pub library_item_id: String,
+    pub position: i64,
+    pub added_at: i64,
+    pub title: String,
+    pub path: String,
+    pub media_kind: MediaKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub container: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_sec: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumbnail_path: Option<String>,
+    pub missing: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatePlaylistArgs {
+    pub name: String,
+    #[serde(default)]
+    pub kind: PlaylistKind,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenamePlaylistArgs {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddToPlaylistArgs {
+    pub playlist_id: String,
+    pub library_item_id: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoveFromPlaylistArgs {
+    pub playlist_id: String,
+    pub item_id: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReorderPlaylistItemArgs {
+    pub playlist_id: String,
+    pub item_id: String,
+    pub position: i64,
+}
+
 #[cfg(test)]
 mod tests {
     use super::Entitlement;

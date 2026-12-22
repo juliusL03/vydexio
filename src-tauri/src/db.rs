@@ -13,12 +13,13 @@ use rusqlite_migration::{M, Migrations};
 use crate::error::{AppError, ErrorCode};
 use crate::models::{
     DownloadJob, DownloadStats, HistoryEntry, LibraryItem, ListHistoryArgs, ListLibraryArgs,
-    MediaKind, Page,
+    MediaKind, Page, Playlist, PlaylistItem, PlaylistKind,
 };
 
 const MIGRATIONS: &[M<'static>] = &[
     M::up(include_str!("db/migrations/0001_init.sql")),
     M::up(include_str!("db/migrations/0002_download_convert_to.sql")),
+    M::up(include_str!("db/migrations/0003_playlists.sql")),
 ];
 
 /// Opens the app database and applies the documented pragmas.
@@ -1115,6 +1116,253 @@ pub fn library_footer_stats(connection: &Connection) -> Result<(u64, u64), AppEr
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
     Ok((count.max(0) as u64, bytes.max(0) as u64))
+}
+
+pub fn list_playlists(connection: &Connection) -> Result<Vec<Playlist>, AppError> {
+    let mut statement = connection.prepare(
+        "SELECT p.id, p.name, p.kind, p.created_at, p.updated_at,
+                (SELECT COUNT(*) FROM playlist_items pi WHERE pi.playlist_id = p.id) AS item_count
+           FROM playlists p
+          ORDER BY CASE p.kind WHEN 'folder' THEN 0 WHEN 'playlist' THEN 1 ELSE 2 END,
+                   p.updated_at DESC, p.id DESC",
+    )?;
+    let rows = statement.query_map([], |row| {
+        Ok(Playlist {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            kind: PlaylistKind::from_db(&row.get::<_, String>(2)?),
+            created_at: row.get(3)?,
+            updated_at: row.get(4)?,
+            item_count: row.get::<_, i64>(5)? as u64,
+        })
+    })?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+}
+
+pub fn create_playlist(
+    connection: &Connection,
+    name: &str,
+    kind: PlaylistKind,
+) -> Result<Playlist, AppError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(AppError::new(ErrorCode::InvalidUrl, "Name is required.").retryable(false));
+    }
+    let name = name.chars().take(80).collect::<String>();
+    let id = uuid::Uuid::new_v4().to_string();
+    let now = now_ms();
+    connection.execute(
+        "INSERT INTO playlists (id, name, kind, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
+        rusqlite::params![id, name, kind.as_str(), now],
+    )?;
+    Ok(Playlist {
+        id,
+        name,
+        kind,
+        created_at: now,
+        updated_at: now,
+        item_count: 0,
+    })
+}
+
+pub fn rename_playlist(
+    connection: &Connection,
+    id: &str,
+    name: &str,
+) -> Result<Playlist, AppError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(AppError::new(ErrorCode::InvalidUrl, "Name is required.").retryable(false));
+    }
+    let name = name.chars().take(80).collect::<String>();
+    let now = now_ms();
+    let changed = connection.execute(
+        "UPDATE playlists SET name = ?2, updated_at = ?3 WHERE id = ?1",
+        rusqlite::params![id, name, now],
+    )?;
+    if changed == 0 {
+        return Err(AppError::new(ErrorCode::NotFound, "Playlist not found.").retryable(false));
+    }
+    get_playlist(connection, id)?
+        .ok_or_else(|| AppError::new(ErrorCode::NotFound, "Playlist not found.").retryable(false))
+}
+
+pub fn get_playlist(connection: &Connection, id: &str) -> Result<Option<Playlist>, AppError> {
+    let mut statement = connection.prepare(
+        "SELECT p.id, p.name, p.kind, p.created_at, p.updated_at,
+                (SELECT COUNT(*) FROM playlist_items pi WHERE pi.playlist_id = p.id) AS item_count
+           FROM playlists p WHERE p.id = ?1",
+    )?;
+    let mut rows = statement.query([id])?;
+    match rows.next()? {
+        Some(row) => Ok(Some(Playlist {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            kind: PlaylistKind::from_db(&row.get::<_, String>(2)?),
+            created_at: row.get(3)?,
+            updated_at: row.get(4)?,
+            item_count: row.get::<_, i64>(5)? as u64,
+        })),
+        None => Ok(None),
+    }
+}
+
+pub fn delete_playlist(connection: &Connection, id: &str) -> Result<bool, AppError> {
+    let changed = connection.execute("DELETE FROM playlists WHERE id = ?1", [id])?;
+    Ok(changed > 0)
+}
+
+pub fn list_playlist_items(
+    connection: &Connection,
+    playlist_id: &str,
+) -> Result<Vec<PlaylistItem>, AppError> {
+    let mut statement = connection.prepare(
+        "SELECT pi.id, pi.playlist_id, pi.library_item_id, pi.position, pi.added_at,
+                l.title, l.path, l.media_kind, l.container, l.size_bytes, l.duration_sec,
+                l.thumbnail_path, l.missing_at
+           FROM playlist_items pi
+           JOIN library_items l ON l.id = pi.library_item_id
+          WHERE pi.playlist_id = ?1
+          ORDER BY pi.position ASC, pi.added_at ASC, pi.id ASC",
+    )?;
+    let rows = statement.query_map([playlist_id], |row| {
+        Ok(PlaylistItem {
+            id: row.get(0)?,
+            playlist_id: row.get(1)?,
+            library_item_id: row.get(2)?,
+            position: row.get(3)?,
+            added_at: row.get(4)?,
+            title: row.get(5)?,
+            path: row.get(6)?,
+            media_kind: MediaKind::from_db(&row.get::<_, String>(7)?),
+            container: row.get(8)?,
+            size_bytes: row.get::<_, Option<i64>>(9)?.map(|v| v as u64),
+            duration_sec: row.get(10)?,
+            thumbnail_path: row.get(11)?,
+            missing: row.get::<_, Option<i64>>(12)?.is_some(),
+        })
+    })?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+}
+
+pub fn add_to_playlist(
+    connection: &Connection,
+    playlist_id: &str,
+    library_item_id: &str,
+) -> Result<PlaylistItem, AppError> {
+    // Ensure playlist and library item exist.
+    if get_playlist(connection, playlist_id)?.is_none() {
+        return Err(AppError::new(ErrorCode::NotFound, "Playlist not found.").retryable(false));
+    }
+    let exists: Option<String> = connection
+        .query_row(
+            "SELECT id FROM library_items WHERE id = ?1",
+            [library_item_id],
+            |row| row.get(0),
+        )
+        .ok();
+    if exists.is_none() {
+        return Err(AppError::new(ErrorCode::NotFound, "Library item not found.").retryable(false));
+    }
+
+    let now = now_ms();
+    let next_pos: i64 = connection.query_row(
+        "SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_items WHERE playlist_id = ?1",
+        [playlist_id],
+        |row| row.get(0),
+    )?;
+    let id = uuid::Uuid::new_v4().to_string();
+    connection.execute(
+        "INSERT OR IGNORE INTO playlist_items (id, playlist_id, library_item_id, position, added_at)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        rusqlite::params![id, playlist_id, library_item_id, next_pos, now],
+    )?;
+    // Touch playlist updated_at.
+    connection.execute(
+        "UPDATE playlists SET updated_at = ?2 WHERE id = ?1",
+        rusqlite::params![playlist_id, now],
+    )?;
+
+    // Return the row (existing or new).
+    let mut statement = connection.prepare(
+        "SELECT pi.id, pi.playlist_id, pi.library_item_id, pi.position, pi.added_at,
+                l.title, l.path, l.media_kind, l.container, l.size_bytes, l.duration_sec,
+                l.thumbnail_path, l.missing_at
+           FROM playlist_items pi
+           JOIN library_items l ON l.id = pi.library_item_id
+          WHERE pi.playlist_id = ?1 AND pi.library_item_id = ?2
+          LIMIT 1",
+    )?;
+    let mut rows = statement.query(rusqlite::params![playlist_id, library_item_id])?;
+    match rows.next()? {
+        Some(row) => Ok(PlaylistItem {
+            id: row.get(0)?,
+            playlist_id: row.get(1)?,
+            library_item_id: row.get(2)?,
+            position: row.get(3)?,
+            added_at: row.get(4)?,
+            title: row.get(5)?,
+            path: row.get(6)?,
+            media_kind: MediaKind::from_db(&row.get::<_, String>(7)?),
+            container: row.get(8)?,
+            size_bytes: row.get::<_, Option<i64>>(9)?.map(|v| v as u64),
+            duration_sec: row.get(10)?,
+            thumbnail_path: row.get(11)?,
+            missing: row.get::<_, Option<i64>>(12)?.is_some(),
+        }),
+        None => Err(AppError::internal("Playlist item could not be loaded.")),
+    }
+}
+
+pub fn remove_from_playlist(
+    connection: &Connection,
+    playlist_id: &str,
+    item_id: &str,
+) -> Result<bool, AppError> {
+    let changed = connection.execute(
+        "DELETE FROM playlist_items WHERE id = ?1 AND playlist_id = ?2",
+        rusqlite::params![item_id, playlist_id],
+    )?;
+    if changed > 0 {
+        connection.execute(
+            "UPDATE playlists SET updated_at = ?2 WHERE id = ?1",
+            rusqlite::params![playlist_id, now_ms()],
+        )?;
+    }
+    Ok(changed > 0)
+}
+
+pub fn reorder_playlist_item(
+    connection: &Connection,
+    playlist_id: &str,
+    item_id: &str,
+    new_position: i64,
+) -> Result<bool, AppError> {
+    let now = now_ms();
+    // Simple reindex: get ordered ids, move target, then rewrite positions.
+    let mut statement = connection.prepare(
+        "SELECT id FROM playlist_items WHERE playlist_id = ?1 ORDER BY position ASC, added_at ASC, id ASC",
+    )?;
+    let mut ids: Vec<String> = statement
+        .query_map([playlist_id], |row| row.get(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(old_index) = ids.iter().position(|v| v == item_id) else {
+        return Ok(false);
+    };
+    ids.remove(old_index);
+    let insert_at = (new_position.max(0) as usize).min(ids.len());
+    ids.insert(insert_at, item_id.to_string());
+    for (index, id) in ids.iter().enumerate() {
+        connection.execute(
+            "UPDATE playlist_items SET position = ?3 WHERE id = ?1 AND playlist_id = ?2",
+            rusqlite::params![id, playlist_id, index as i64],
+        )?;
+    }
+    connection.execute(
+        "UPDATE playlists SET updated_at = ?2 WHERE id = ?1",
+        rusqlite::params![playlist_id, now],
+    )?;
+    Ok(true)
 }
 
 #[cfg(test)]

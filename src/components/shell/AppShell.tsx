@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useBootstrap } from "@/providers/bootstrap-context";
+import { GlobalPlayerBar } from "./GlobalPlayerBar";
 import { LocalStatusBar } from "./LocalStatusBar";
 import { PageContainer } from "./PageContainer";
 import { Sidebar } from "./Sidebar";
@@ -33,6 +34,7 @@ export function AppShell({ children, activeDownloads, platform }: AppShellProps)
         <main className="min-h-0 flex-1 overflow-y-auto">
           <PageContainer>{children}</PageContainer>
         </main>
+        <GlobalPlayerBar />
       </div>
     </div>
   );

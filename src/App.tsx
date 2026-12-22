@@ -4,6 +4,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/shell/AppShell";
 import { ToastProvider } from "@/components/ui/toast/Toast";
 import { BootstrapProvider } from "@/providers/BootstrapProvider";
+import { PlayerProvider } from "@/providers/PlayerProvider";
 import { AccountLicensePage } from "@/routes/account-license";
 import { ComponentGalleryPage } from "@/routes/dev-components";
 import { DownloadHistoryPage } from "@/routes/download-history";
@@ -12,6 +13,7 @@ import { FuturePricingPage } from "@/routes/future-pricing";
 import { MediaLibraryPage } from "@/routes/media-library";
 import { NewDownloadPage } from "@/routes/new-download";
 import { OverviewPage } from "@/routes/overview";
+import { PlaylistsPage } from "@/routes/playlists";
 import { SettingsPage } from "@/routes/settings";
 
 function createQueryClient(): QueryClient {
@@ -36,24 +38,27 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <BootstrapProvider>
         <ToastProvider>
-          <HashRouter>
-            <AppShell>
-              <Routes>
-                <Route path="/" element={<OverviewPage />} />
-                <Route path="/new-download" element={<NewDownloadPage />} />
-                <Route path="/queue" element={<DownloadQueuePage />} />
-                <Route path="/history" element={<DownloadHistoryPage />} />
-                <Route path="/library" element={<MediaLibraryPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/account" element={<AccountLicensePage />} />
-                <Route path="/pricing" element={<FuturePricingPage />} />
-                {import.meta.env.DEV && (
-                  <Route path="/dev/components" element={<ComponentGalleryPage />} />
-                )}
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </AppShell>
-          </HashRouter>
+          <PlayerProvider>
+            <HashRouter>
+              <AppShell>
+                <Routes>
+                  <Route path="/" element={<OverviewPage />} />
+                  <Route path="/new-download" element={<NewDownloadPage />} />
+                  <Route path="/queue" element={<DownloadQueuePage />} />
+                  <Route path="/history" element={<DownloadHistoryPage />} />
+                  <Route path="/library" element={<MediaLibraryPage />} />
+                  <Route path="/playlists" element={<PlaylistsPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/account" element={<AccountLicensePage />} />
+                  <Route path="/pricing" element={<FuturePricingPage />} />
+                  {import.meta.env.DEV && (
+                    <Route path="/dev/components" element={<ComponentGalleryPage />} />
+                  )}
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </AppShell>
+            </HashRouter>
+          </PlayerProvider>
         </ToastProvider>
       </BootstrapProvider>
     </QueryClientProvider>

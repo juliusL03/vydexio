@@ -321,6 +321,56 @@ exports[`AppShell > matches the shell snapshot 1`] = `
             Media Library
           </span>
         </a>
+        <a
+          aria-label="Playlists"
+          class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] text-text-secondary hover:bg-elevated hover:text-text"
+          data-discover="true"
+          href="/playlists"
+          tabindex="-1"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M8 5H21M8 12H21M8 19H21M3 5H3.01M3 12H3.01M3 19H3.01"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="truncate"
+          >
+            Playlists
+          </span>
+        </a>
       </nav>
       <div
         aria-hidden="true"

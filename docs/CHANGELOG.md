@@ -3,6 +3,29 @@
 All notable documentation and code changes. Format based on Keep a Changelog.
 No release has shipped yet.
 
+## [Unreleased] — Playlists / in-app player (2026-12-23)
+
+### Added
+- Playlists page (`/playlists`, `src/routes/playlists/index.tsx`): create/rename/delete local collections of kind
+  `playlist | folder | jam` (jam = local session queue, non-social), add/remove library tracks, and play them in-app.
+- In-app playback (no external app): single webview media element (`<video>` for video, hidden for audio) loading local
+  library files via `convertFileSrc`; controls for shuffle, previous, play/pause, next, mute, volume, and seek/progress
+  with elapsed/total time; auto-advance to next track on end.
+- SQLite migration `0003_playlists.sql` (`playlists`, `playlist_items`) and Tauri commands:
+  `list_playlists`, `create_playlist`, `rename_playlist`, `delete_playlist`, `list_playlist_items`,
+  `add_to_playlist`, `remove_from_playlist`, `reorder_playlist_item` (Rust-owned, typed IPC).
+- Page spec: `docs/pages/09-playlists/` (SPEC/STATES/DATA_MAPPING). ADR-015 records the spec-driven/no-Figma-frame
+  deviation and the local meaning of "Jam".
+
+### Changed
+- Sidebar/nav includes `Playlists` after `Media Library` (`src/components/shell/navigation.ts`, `src/App.tsx`); shell
+  nav-order test/snapshot updated.
+- Icon set extended with local (non-Figma) player icons: `previous`, `next`, `shuffle`, `volume`, `volume-mute`.
+
+### Verification
+- `pnpm typecheck` pass; `pnpm test` pass (178/178, snapshot updated); `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test` pass (50/50).
+- Manual desktop QA pending (real in-app audio/video playback, seek, shuffle/prev/next, end-of-list, missing-file).
+
 ## [Unreleased] — Sprint 14 complete (2026-12-19)
 
 ### Added

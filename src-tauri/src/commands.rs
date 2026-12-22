@@ -11,10 +11,11 @@ use uuid::Uuid;
 use crate::db;
 use crate::error::{AppError, ErrorCode};
 use crate::models::{
-    AnalyzeArgs, AnalyzeResult, AppInfo, BootstrapPayload, ClearTempResult, DownloadJob,
-    Entitlement, HistoryEntry, IdArgs, LibraryFooterStats, LibraryItem, LibraryRefreshResult,
-    ListHistoryArgs, ListLibraryArgs, MediaKind, Page, PathArgs, Settings, StartDownloadArgs,
-    UpdateSettingsArgs,
+    AddToPlaylistArgs, AnalyzeArgs, AnalyzeResult, AppInfo, BootstrapPayload, ClearTempResult,
+    CreatePlaylistArgs, DownloadJob, Entitlement, HistoryEntry, IdArgs, LibraryFooterStats,
+    LibraryItem, LibraryRefreshResult, ListHistoryArgs, ListLibraryArgs, MediaKind, Page, PathArgs,
+    Playlist, PlaylistItem, RemoveFromPlaylistArgs, RenamePlaylistArgs, ReorderPlaylistItemArgs,
+    Settings, StartDownloadArgs, UpdateSettingsArgs,
 };
 use crate::settings;
 use crate::state::AppState;
@@ -1045,4 +1046,118 @@ fn contains(root: &Path, candidate: &Path) -> bool {
     candidate
         .strip_prefix(root)
         .is_ok_and(|relative| !relative.as_os_str().is_empty())
+}
+
+#[tauri::command]
+pub async fn list_playlists(state: State<'_, AppState>) -> Result<Vec<Playlist>, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    db::list_playlists(&connection)
+}
+
+#[tauri::command]
+pub async fn create_playlist(
+    state: State<'_, AppState>,
+    args: CreatePlaylistArgs,
+) -> Result<Playlist, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    db::create_playlist(&connection, &args.name, args.kind)
+}
+
+#[tauri::command]
+pub async fn rename_playlist(
+    state: State<'_, AppState>,
+    args: RenamePlaylistArgs,
+) -> Result<Playlist, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    db::rename_playlist(&connection, &args.id, &args.name)
+}
+
+#[tauri::command]
+pub async fn delete_playlist(
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<serde_json::Value, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    let removed = db::delete_playlist(&connection, &args.id)?;
+    if !removed {
+        return Err(AppError::new(ErrorCode::NotFound, "Playlist not found.").retryable(false));
+    }
+    Ok(serde_json::json!({ "ok": true }))
+}
+
+#[tauri::command]
+pub async fn list_playlist_items(
+    state: State<'_, AppState>,
+    args: IdArgs,
+) -> Result<Vec<PlaylistItem>, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    // ensure playlist exists
+    if db::get_playlist(&connection, &args.id)?.is_none() {
+        return Err(AppError::new(ErrorCode::NotFound, "Playlist not found.").retryable(false));
+    }
+    db::list_playlist_items(&connection, &args.id)
+}
+
+#[tauri::command]
+pub async fn add_to_playlist(
+    state: State<'_, AppState>,
+    args: AddToPlaylistArgs,
+) -> Result<PlaylistItem, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    db::add_to_playlist(&connection, &args.playlist_id, &args.library_item_id)
+}
+
+#[tauri::command]
+pub async fn remove_from_playlist(
+    state: State<'_, AppState>,
+    args: RemoveFromPlaylistArgs,
+) -> Result<serde_json::Value, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    let removed = db::remove_from_playlist(&connection, &args.playlist_id, &args.item_id)?;
+    if !removed {
+        return Err(
+            AppError::new(ErrorCode::NotFound, "Playlist item not found.").retryable(false),
+        );
+    }
+    Ok(serde_json::json!({ "ok": true }))
+}
+
+#[tauri::command]
+pub async fn reorder_playlist_item(
+    state: State<'_, AppState>,
+    args: ReorderPlaylistItemArgs,
+) -> Result<serde_json::Value, AppError> {
+    let connection = state
+        .db
+        .lock()
+        .map_err(|_| AppError::internal("The database lock is poisoned."))?;
+    let ok =
+        db::reorder_playlist_item(&connection, &args.playlist_id, &args.item_id, args.position)?;
+    if !ok {
+        return Err(
+            AppError::new(ErrorCode::NotFound, "Playlist item not found.").retryable(false),
+        );
+    }
+    Ok(serde_json::json!({ "ok": true }))
 }

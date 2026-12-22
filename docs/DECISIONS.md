@@ -172,3 +172,13 @@ committing the artifact (30 MiB, stale binaries); requiring a full engine build 
 **Consequences:** Windows CI builds the engine before the NSIS bundle (ADR-012); the engine build script runs a
 handshake smoke test so a broken artifact fails the build, not the first download. The macOS developer machine still
 uses the debug fallback so `pnpm tauri dev` works without rebuilding the sidecar.
+
+---
+
+## ADR-015 — Playlists page (spec-driven, no Figma frame yet)
+
+**Status:** Proposed (2026-12-23)
+**Context:** The user requested an in-app playlists/player page (create playlist/folder/jam, continuous playback, shuffle/previous/play-pause/next/mute/volume/seek). No Figma frame exists in `B0NxWF7EMbXefskx9MrXlY` for this screen, and the feature is not in the current roadmap/sprint plan.
+**Decision:** Implement a single `/playlists` screen as a spec-driven addition using existing design tokens/components (`docs/pages/09-playlists/`). "Jam" is defined as a local temporary session queue (no social/network sync). Playback is in-app via webview media elements (`<video>`/audio) loading local library files through `convertFileSrc`; no external-app playback. Player-control icons not present in Figma exports (`previous`, `next`, `shuffle`, `volume`, `volume-mute`) were added as local SVGs matching the existing icon style.
+**Alternatives rejected:** Block until a Figma frame is produced (user asked to build now); open files in OS default app (conflicts with request); add a social/online Jam (conflicts with local/offline scope and ADR-006/ADR-010 posture).
+**Consequences:** This is an explicit deviation from "Figma is the visual source of truth" for this one screen; a Figma frame should be added later and the spec reconciled. Nav order now includes Playlists after Media Library (shell test updated). Follow-up work: promote player to persistent shell bar (separate task), add "Add to playlist" from Library, and confirm WebView codec coverage for all supported containers.

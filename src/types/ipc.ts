@@ -218,6 +218,33 @@ export interface LibraryFooterStats {
   totalBytes: number;
 }
 
+export type PlaylistKind = "playlist" | "folder" | "jam";
+
+export interface Playlist {
+  id: string;
+  name: string;
+  kind: PlaylistKind;
+  createdAt: number;
+  updatedAt: number;
+  itemCount: number;
+}
+
+export interface PlaylistItem {
+  id: string;
+  playlistId: string;
+  libraryItemId: string;
+  position: number;
+  addedAt: number;
+  title: string;
+  path: string;
+  mediaKind: MediaFileKind;
+  container?: string;
+  sizeBytes?: number;
+  durationSec?: number;
+  thumbnailPath?: string;
+  missing: boolean;
+}
+
 export interface SettingsPatch {
   theme?: Theme;
   downloadFolder?: string;

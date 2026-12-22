@@ -14,6 +14,7 @@ export const primaryNav: readonly NavItem[] = [
   { to: "/queue", label: "Download Queue", icon: "download" },
   { to: "/history", label: "History", icon: "history" },
   { to: "/library", label: "Media Library", icon: "library" },
+  { to: "/playlists", label: "Playlists", icon: "list" },
 ];
 
 /** After the divider at y388. */
@@ -37,6 +38,7 @@ export const routeTitles: Readonly<Record<string, string>> = {
   "/queue": "Download Queue",
   "/history": "History",
   "/library": "Media Library",
+  "/playlists": "Playlists",
   "/settings": "Settings",
   "/account": "Account & License",
   "/pricing": "Account & License / Pricing concept",

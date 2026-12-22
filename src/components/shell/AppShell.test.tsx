@@ -15,14 +15,21 @@ describe("AppShell", () => {
     expect(screen.getByRole("main")).toBeInTheDocument();
   });
 
-  it("keeps the Figma nav order and labels", () => {
+  it("keeps the nav order and labels", () => {
     render(<App />);
 
     expect(
       within(screen.getByRole("navigation", { name: "Primary" }))
         .getAllByRole("link")
         .map((link) => link.getAttribute("aria-label")),
-    ).toEqual(["Overview", "New Download", "Download Queue", "History", "Media Library"]);
+    ).toEqual([
+      "Overview",
+      "New Download",
+      "Download Queue",
+      "History",
+      "Media Library",
+      "Playlists",
+    ]);
 
     expect(
       within(screen.getByRole("navigation", { name: "Secondary" }))
