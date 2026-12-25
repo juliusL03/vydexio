@@ -67,8 +67,11 @@ Status values: `Proposed`, `Approved`, `Superseded`, `Rejected`.
 
 **Status:** Approved
 **Context:** Figma defines 13 semantic colors + space/radius tokens.
-**Decision:** Define tokens once in `src/styles/tokens.css` using Tailwind v4 `@theme`, using the exact Figma values. No parallel token system.
-**Consequences:** Token drift is detectable by diffing `DESIGN_TOKENS.md` against `tokens.css`; dark theme is the designed default, light theme is a documented secondary (see `PAGE 03` light frames).
+**Decision:** Define tokens once in `src/styles/tokens.css` using Tailwind v4 `@theme` (dark), with `:root[data-theme="light"]`
+overrides for the light palette. No parallel token system.
+**Consequences:** Token drift is detectable by diffing `DESIGN_TOKENS.md` against `tokens.css`; dark theme is the designed
+default, light theme is a documented secondary sourced read-only from Figma frames `3:5331`, `3:9844`, `3:13044`
+(`Warning`, `Error`, `Thumb` have no Figma light variables and use documented derived values).
 
 ---
 
@@ -182,3 +185,35 @@ uses the debug fallback so `pnpm tauri dev` works without rebuilding the sidecar
 **Decision:** Implement a single `/playlists` screen as a spec-driven addition using existing design tokens/components (`docs/pages/09-playlists/`). "Jam" is defined as a local temporary session queue (no social/network sync). Playback is in-app via webview media elements (`<video>`/audio) loading local library files through `convertFileSrc`; no external-app playback. Player-control icons not present in Figma exports (`previous`, `next`, `shuffle`, `volume`, `volume-mute`) were added as local SVGs matching the existing icon style.
 **Alternatives rejected:** Block until a Figma frame is produced (user asked to build now); open files in OS default app (conflicts with request); add a social/online Jam (conflicts with local/offline scope and ADR-006/ADR-010 posture).
 **Consequences:** This is an explicit deviation from "Figma is the visual source of truth" for this one screen; a Figma frame should be added later and the spec reconciled. Nav order now includes Playlists after Media Library (shell test updated). Follow-up work: promote player to persistent shell bar (separate task), add "Add to playlist" from Library, and confirm WebView codec coverage for all supported containers.
+
+---
+
+## ADR-016 — Dedicated Browser page with embedded YouTube webview
+
+**Status:** Proposed (2026-12-24; revised 2026-12-24)
+**Context:** The user wants to browse YouTube inside Vydexio, see the current page URL in an address bar, and pass that
+link to Analyze/New Download. No Figma frame exists for this screen, and the main webview's CSP is intentionally strict
+(`default-src 'self'`). An initial prototype embedded the browser at the top of Overview but produced generic
+"browser action failed" errors (StrictMode mount/cleanup races closing the child webview before actions ran).
+**Decision:** Provide a dedicated `/browser` route as the first item in the primary sidebar (above Overview), with
+`BrowserPanel` (`src/routes/browser/BrowserPanel.tsx`) and a Tauri v2 child webview (`src-tauri/src/browser.rs`,
+requiring the `unstable` Tauri feature for `Window::add_child`). The child webview loads
+`https://www.youtube.com`, emits `browser://navigated` URL updates, syncs bounds on scroll/resize, and passes the
+current URL to `/new-download?url=...` on Analyze. Each React mount owns a session token: `browser_open` records the
+owner and `browser_close` only closes when the token matches, so stale StrictMode cleanups cannot kill the active
+webview. Pressing Analyze hides (rather than closes) the child webview via zero bounds; `browser_resume` re-shows it
+and transfers token ownership to the returning mount, so Back from New Download keeps the exact same YouTube page and
+playback state instead of reloading YouTube home. Controls stay disabled until `browser_open` resolves, and each
+action reports a specific error title.
+All `browser_*` commands follow the project's `{ args }` single-argument IPC convention with typed `Deserialize`
+argument structs and `AppError` returns (a flat-signature bug initially made every desktop browser action fail with
+`"Could not open the browser"`). Only http/https navigation is permitted, and the child webview has no Tauri
+capabilities (`default.json` targets `main` only), so main-app IPC is not exposed to remote pages.
+**Alternatives rejected:** `<iframe>` in the main webview (YouTube blocks embedding, cross-origin URL is unreadable,
+main CSP would have to be loosened); separate browser window (not embedded in the app shell); browser panel on
+Overview (user requested a separate sidebar page; also overlapped the designed Overview layout); auto-downloading on
+navigation (conflicts with explicit Analyze and existing validation flow).
+**Consequences:** Spec-driven `/browser` page with no Figma frame; Overview returns to its designed layout. Manual
+desktop QA must verify child-webview placement on macOS/Windows (title-bar offset, scroll, resize), URL updates,
+Back/Forward/Reload, and cleanup when leaving Browser. Web/preview mode renders the address bar and Analyze handoff
+with a placeholder.

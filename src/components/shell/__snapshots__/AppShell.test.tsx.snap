@@ -71,6 +71,78 @@ exports[`AppShell > matches the shell snapshot 1`] = `
         class="flex w-full flex-col gap-2"
       >
         <a
+          aria-label="Browser"
+          class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] text-text-secondary hover:bg-elevated hover:text-text"
+          data-discover="true"
+          href="/browser"
+          tabindex="-1"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-full size-6 text-text-secondary"
+          >
+            <svg
+              fill="none"
+              height="100%"
+              overflow="visible"
+              preserveAspectRatio="none"
+              viewBox="0 0 24 24"
+              width="100%"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              
+
+              <g
+                clip-path="url(#clip0_0_36)"
+                id="Frame"
+              >
+                
+
+                <path
+                  d="M9 15L15 9M7 14L5 16C4.20435 16.7956 3.75736 17.8748 3.75736 19C3.75736 20.1252 4.20435 21.2044 5 22C5.79565 22.7957 6.87478 23.2426 8 23.2426C9.12522 23.2426 10.2044 22.7957 11 22L15 18M17 10L19 8C19.7956 7.20435 20.2426 6.12522 20.2426 5C20.2426 3.87478 19.7956 2.79565 19 2C18.2044 1.20435 17.1252 0.757359 16 0.757359C14.8748 0.757359 13.7956 1.20435 13 2L9 6"
+                  id="Vector"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.7"
+                />
+                
+
+              </g>
+              
+
+              <defs>
+                
+
+                <clippath
+                  id="clip0_0_36"
+                >
+                  
+
+                  <rect
+                    fill="white"
+                    height="24"
+                    width="24"
+                  />
+                  
+
+                </clippath>
+                
+
+              </defs>
+              
+
+            </svg>
+            
+
+          </span>
+          <span
+            class="truncate"
+          >
+            Browser
+          </span>
+        </a>
+        <a
           aria-current="page"
           aria-label="Overview"
           class="group flex h-11 w-full items-center gap-2 rounded-md pr-3 pl-4 text-body font-medium transition-colors duration-[120ms] bg-selection text-text"
@@ -659,10 +731,9 @@ exports[`AppShell > matches the shell snapshot 1`] = `
           </span>
         </p>
         <button
-          aria-label="Light theme (coming soon)"
+          aria-label="Switch to light theme"
           class="flex size-8 items-center justify-center rounded-md text-text-secondary transition-colors duration-[120ms] hover:bg-elevated hover:text-text disabled:pointer-events-none disabled:opacity-50"
-          disabled=""
-          title="Light theme (coming soon)"
+          title="Switch to light theme"
           type="button"
         >
           <span

@@ -343,35 +343,51 @@ export function MediaLibraryPage() {
                         </button>
                       }
                     >
-                    <MenuItem icon="file" disabled={item.missing} onSelect={() => void openPath(item)}>
-                      Open
-                    </MenuItem>
-                    <MenuItem icon="folder" disabled={item.missing} onSelect={() => void revealPath(item)}>
-                      Reveal in folder
-                    </MenuItem>
-                    <MenuItem
-                      icon="copy"
-                      onSelect={() =>
-                        void navigator.clipboard
-                          .writeText(item.path)
-                          .then(() => toast({ title: "Path copied", tone: "success" }))
-                          .catch(() => toast({ title: "Could not copy path.", tone: "danger" }))
-                      }
-                    >
-                      Copy path
-                    </MenuItem>
-                    <MenuItem icon="play" disabled={!canPreview(item)} onSelect={() => setPreview(item)}>
-                      Preview
-                    </MenuItem>
-                    {item.missing ? (
-                      <MenuItem icon="trash" onSelect={() => removeMutation.mutate(item.id)}>
-                        Remove from library
+                      <MenuItem
+                        icon="file"
+                        disabled={item.missing}
+                        onSelect={() => void openPath(item)}
+                      >
+                        Open
                       </MenuItem>
-                    ) : (
-                      <MenuItem icon="trash" tone="danger" onSelect={() => setConfirmDelete(item)}>
-                        Delete file…
+                      <MenuItem
+                        icon="folder"
+                        disabled={item.missing}
+                        onSelect={() => void revealPath(item)}
+                      >
+                        Reveal in folder
                       </MenuItem>
-                    )}
+                      <MenuItem
+                        icon="copy"
+                        onSelect={() =>
+                          void navigator.clipboard
+                            .writeText(item.path)
+                            .then(() => toast({ title: "Path copied", tone: "success" }))
+                            .catch(() => toast({ title: "Could not copy path.", tone: "danger" }))
+                        }
+                      >
+                        Copy path
+                      </MenuItem>
+                      <MenuItem
+                        icon="play"
+                        disabled={!canPreview(item)}
+                        onSelect={() => setPreview(item)}
+                      >
+                        Preview
+                      </MenuItem>
+                      {item.missing ? (
+                        <MenuItem icon="trash" onSelect={() => removeMutation.mutate(item.id)}>
+                          Remove from library
+                        </MenuItem>
+                      ) : (
+                        <MenuItem
+                          icon="trash"
+                          tone="danger"
+                          onSelect={() => setConfirmDelete(item)}
+                        >
+                          Delete file…
+                        </MenuItem>
+                      )}
                     </Menu>
                   </div>
                 }
@@ -496,10 +512,18 @@ export function MediaLibraryPage() {
                       </button>
                     }
                   >
-                    <MenuItem icon="file" disabled={item.missing} onSelect={() => void openPath(item)}>
+                    <MenuItem
+                      icon="file"
+                      disabled={item.missing}
+                      onSelect={() => void openPath(item)}
+                    >
                       Open
                     </MenuItem>
-                    <MenuItem icon="folder" disabled={item.missing} onSelect={() => void revealPath(item)}>
+                    <MenuItem
+                      icon="folder"
+                      disabled={item.missing}
+                      onSelect={() => void revealPath(item)}
+                    >
                       Reveal in folder
                     </MenuItem>
                     <MenuItem
@@ -513,7 +537,11 @@ export function MediaLibraryPage() {
                     >
                       Copy path
                     </MenuItem>
-                    <MenuItem icon="play" disabled={!canPreview(item)} onSelect={() => setPreview(item)}>
+                    <MenuItem
+                      icon="play"
+                      disabled={!canPreview(item)}
+                      onSelect={() => setPreview(item)}
+                    >
                       Preview
                     </MenuItem>
                     {item.missing ? (

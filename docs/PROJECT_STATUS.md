@@ -2,8 +2,8 @@
 
 > Update at the end of every milestone. Keep it short and current.
 
-**Last updated:** 2026-12-19
-**Phase:** **Sprint 14 code complete** (M10) · Sprint 15 hardening in progress · Sprint 16 packaging prep started (unsigned/private macOS) · manual/visual QA pending
+**Last updated:** 2026-12-25
+**Phase:** **Sprint 14 code complete** (M10) · Sprint 15 hardening in progress · Sprint 16 packaging prep started (unsigned/private macOS) · `v0.2.0` release (browser + theme) · manual/visual QA pending
 
 ## Figma access
 
@@ -11,7 +11,7 @@
 |---|---|
 | MCP server | `figma` → `https://mcp.figma.com/mcp`, configured in project `opencode.json` |
 | Auth | `whoami` — `julius legaspi`, Team plan, **Full** seat, `code_layers_enabled: true` |
-| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0), `9f79f9ca-…` (Sprints 3–4), `e5aec088-…` (Sprint 5), `2abbb605-…` (Sprint 6), `b1994572-…` (Sprint 7) |
+| File | `B0NxWF7EMbXefskx9MrXlY` (VYDEXIO), read-only sessions `4b92414c-…` (Sprint 0), `9f79f9ca-…` (Sprints 3–4), `e5aec088-…` (Sprint 5), `2abbb605-…` (Sprint 6), `b1994572-…` (Sprint 7), `c5deb717-…` (light tokens) |
 | Pages | 8 · **108 top-level frames** · 8 real screens · 8 dialog frames (the brief said 9 — see Sprint 4 notes) |
 | Writes | None. The file was not modified. |
 
@@ -377,6 +377,26 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
   Manual desktop QA for restart-mid-download, 10-job event-storm final-state integrity, and non-resumable-server "Restart"
   labeling is still pending.
 
+## Recent deviations (post-Sprint 16)
+
+- Dedicated `/browser` sidebar page (first primary nav item, ADR-016) embeds YouTube via a Tauri child webview;
+  Analyze hands the current URL to `/new-download?url=...`. Session-token ownership prevents StrictMode cleanup races.
+  Fixed the desktop "Could not open the browser" failure caused by browser commands not following the `{ args }`
+  single-argument IPC convention; commands now use typed args structs and `AppError`. Fixed the macOS child-webview
+  vertical offset (WebKit title-bar inset) that overlaid the URL/control buttons. Removed the page intro so the
+  browser frame uses the full page height, and fixed the address bar showing a background `RotateCookiesPage` iframe
+  URL by emitting only main-frame URLs and filtering YouTube auth/cookie hosts. Analyze → New Download → Back now
+  hides/resumes the native webview (`browser_resume`) instead of closing/reloading YouTube home. The navigation policy
+  now allows `about:blank` iframe placeholders so YouTube no longer triggers WebKit navigation-policy backtraces.
+  No Figma frame; live macOS QA passed for URL display, Analyze handoff, state preservation, and theme switching
+  (scroll/resize sync and Windows placement still pending).
+- Light/dark theme switch is now live: `ThemeProvider` applies persisted `Settings.theme` (`dark` | `light` | `system`,
+  following `prefers-color-scheme`) to `document.documentElement.dataset.theme`; the header sun button and Settings
+  Theme selector share `setTheme` (optimistic apply + rollback/toast on failure). Light tokens were read (read-only)
+  from Figma frames `3:5331`, `3:9844`, `3:13044`; `Warning`, `Error` and `Thumb` have no light Figma variables and use
+  documented derived values (`#A86400`, `#C03543`, `#DCE2EF`). See `docs/design/DESIGN_TOKENS.md`.
+- Playlists / global in-app player (ADR-015) and Media Library action menu/delete button landed on `main`.
+
 ## Design gaps that must be resolved before affected milestones
 
 | Gap | Blocks |
@@ -384,7 +404,7 @@ Regenerate this table at any time with `scripts/setup-dev.sh`.
 | ~~Empty queue state~~ (resolved by `EmptyState` deviation, Sprint 9) | M6 |
 | Engine unavailable / offline / disk-full / duplicate states | M4–M6 (Overview engine branch implemented as a documented deviation) |
 | Missing-file library state | M7 |
-| Light theme variables (or drop the toggle) | M1–M2 |
+| ~~Light theme variables (or drop the toggle)~~ (resolved — light tokens read from `3:5331`/`3:9844`/`3:13044`; three derived values documented) | M1–M2 |
 | Compact (1024) variants for Queue/History/Library | M6–M7 |
 | Folder-error and reset-confirm states in Settings | M8 |
 

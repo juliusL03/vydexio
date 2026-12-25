@@ -29,9 +29,33 @@ dot — `Hover` for Downloading/Coming soon, `Success`, `Warning`, `Error`, `Sec
 **Resolved in Sprint 5:** `#29394A` is not a badge tint — it is the media preview fill measured on the Library card
 (`3:3370`) and History row (`3:9298`). It is now the `--color-thumb` token (`bg-thumb`), used only by `MediaThumb`.
 
-**Light theme:** frames exist (`3:5331` "1280×800 · macOS · Light", `3:9844` "Overview light", `3:13044` "Settings light")
-but **no light-mode variables were exposed**. This is a documented gap — see `FIGMA_AUDIT.md` → Gaps. MVP ships dark
-only; the theme toggle is present but light mode is gated until tokens are defined.
+## Color — semantic (light)
+
+Light-mode variables were read (read-only) with `get_variable_defs` on Figma frames `3:5331`, `3:9844` and `3:13044`.
+They override the dark tokens via `:root[data-theme="light"]` in `src/styles/tokens.css`.
+`Warning`, `Error` and `Thumb` have **no light-mode Figma variables**; their values below are derived for legibility
+on light surfaces and are documented here as intentional deviations.
+
+| Token | Hex | Figma source | Usage |
+|---|---|---|---|
+| `--color-background` | `#F5F6FA` | `Background` (`3:5331`) | App canvas behind the main workspace |
+| `--color-sidebar` | `#ECEEF5` | `Sidebar` | Sidebar surface |
+| `--color-surface` | `#FFFFFF` | `Surface` | Cards, panels, table rows |
+| `--color-elevated` | `#E6E9F2` | `Elevated` | Secondary buttons, menus, hovered cards |
+| `--color-border` | `#D2D7E3` | `Border` | 1px separators, input borders, card outlines |
+| `--color-primary` | `#7967F8` | `Primary` | Primary actions, active nav, progress fill |
+| `--color-primary-hover` | `#6654DC` | `Hover` | Primary hover state |
+| `--color-selection` | `#E9E4FF` | `Selection` | Active nav row background, selected list row |
+| `--color-text` | `#182033` | `Text` | Primary text and icon strokes |
+| `--color-text-secondary` | `#566176` | `Secondary` | Labels, metadata, inactive icons |
+| `--color-success` | `#16845C` | `Success` (`3:9844`, `3:13044`) | Completed badge, positive confirmations |
+| `--color-warning` | `#A86400` | **Derived** (no light Figma variable) | Paused / estimate / caution |
+| `--color-error` | `#C03543` | **Derived** (no light Figma variable) | Failed badge, destructive actions |
+| `--color-thumb` | `#DCE2EF` | **Derived** (no light Figma variable) | Media thumbnails (`bg-thumb`) |
+
+Dark remains the default (`Settings.theme = "dark"`). The header sun button and the Settings Theme selector both call
+`ThemeProvider.setTheme`, which persists `dark | light | system` via `update_settings` and applies the resolved mode to
+`document.documentElement.dataset.theme`. `system` follows `prefers-color-scheme` live.
 
 ## Typography
 
@@ -176,6 +200,24 @@ Adding it to `@layer components` keeps CSP `style-src 'self'` valid — no inlin
   --spacing-4: 16px; --spacing-6: 24px; --spacing-8: 32px;
 
   --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-dialog: 16px;
+}
+
+/* Light overrides — see "Color — semantic (light)" above */
+:root[data-theme="light"] {
+  --color-background: #F5F6FA;
+  --color-sidebar: #ECEEF5;
+  --color-surface: #FFFFFF;
+  --color-elevated: #E6E9F2;
+  --color-border: #D2D7E3;
+  --color-thumb: #DCE2EF;
+  --color-primary: #7967F8;
+  --color-primary-hover: #6654DC;
+  --color-selection: #E9E4FF;
+  --color-text: #182033;
+  --color-text-secondary: #566176;
+  --color-success: #16845C;
+  --color-warning: #A86400;
+  --color-error: #C03543;
 }
 ```
 

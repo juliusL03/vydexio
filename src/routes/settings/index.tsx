@@ -7,6 +7,7 @@ import { Select } from "@/components/ui/select/Select";
 import { Switch } from "@/components/ui/switch/Switch";
 import { useToast } from "@/components/ui/toast/toast-context";
 import { invokeCommand, normalizeError } from "@/lib/ipc";
+import { useTheme } from "@/providers/theme-context";
 import { formatBytes } from "@/lib/format";
 import type { AppInfo, ClearTempResult, Settings, SettingsPatch, StorageStats } from "@/types/ipc";
 import { pickPatch, sameSettings } from "@/routes/settings/settings-model";
@@ -53,6 +54,7 @@ const THEME_OPTIONS = [
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { theme, setTheme } = useTheme();
 
   const settingsQuery = useQuery({
     queryKey: ["settings"],
@@ -76,7 +78,12 @@ export function SettingsPage() {
   const [confirmClearTemp, setConfirmClearTemp] = useState(false);
 
   const saved = settingsQuery.data;
-  const draft = draftOverride ?? saved ?? null;
+  // Theme is applied immediately through ThemeProvider, so it is always read
+  // from the live preference — including when another setting is dirty.
+  const draft = useMemo(() => {
+    const base = draftOverride ?? saved ?? null;
+    return base ? { ...base, theme } : null;
+  }, [draftOverride, saved, theme]);
 
   const dirty = useMemo(() => {
     if (!draft || !saved) return false;
@@ -132,22 +139,6 @@ export function SettingsPage() {
     onError: (error) => toast({ title: normalizeError(error).message, tone: "danger" }),
   });
 
-  const applyThemeImmediately = async (nextTheme: Settings["theme"]) => {
-    if (!draft || !saved) return;
-    const next = { ...draft, theme: nextTheme };
-    setDraftOverride(next);
-    try {
-      const result = await invokeCommand<Settings>("update_settings", {
-        patch: { theme: nextTheme },
-      });
-      setDraftOverride((current) => (current ? { ...current, theme: result.theme } : result));
-      await queryClient.invalidateQueries({ queryKey: ["settings"] });
-    } catch (error) {
-      toast({ title: normalizeError(error).message, tone: "danger" });
-      setDraftOverride((current) => (current ? { ...current, theme: saved.theme } : current));
-    }
-  };
-
   const onSave = () => {
     if (!draft || !saved) return;
     const patch = pickPatch(draft, saved);
@@ -174,7 +165,9 @@ export function SettingsPage() {
     setDraftOverride({
       ...DEFAULTS,
       downloadFolder: saved.downloadFolder,
+      theme,
     });
+    void setTheme("dark");
     setFolderError(null);
     setConfirmReset(false);
   };
@@ -344,7 +337,7 @@ export function SettingsPage() {
               <div className="w-[220px]">
                 <Select
                   aria-label="Theme"
-                  onChange={(e) => void applyThemeImmediately(e.target.value as Settings["theme"])}
+                  onChange={(e) => void setTheme(e.target.value as Settings["theme"])}
                   options={THEME_OPTIONS}
                   value={draft.theme}
                 />

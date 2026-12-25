@@ -72,3 +72,25 @@
   /* Motion: provisional values, pending the Figma "Typography and motion" board */
   --ease-out-brand: cubic-bezier(0.2, 0, 0, 1);
 }
+
+/*
+ * Light theme — semantic overrides from Figma light frames `3:5331`, `3:9844`,
+ * `3:13044` (`get_variable_defs`). Warning, Error and Thumb have no Figma
+ * light-mode variables; their derived values are documented in DESIGN_TOKENS.md.
+ */
+:root[data-theme="light"] {
+  --color-background: #f5f6fa;
+  --color-sidebar: #eceef5;
+  --color-surface: #ffffff;
+  --color-elevated: #e6e9f2;
+  --color-border: #d2d7e3;
+  --color-thumb: #dce2ef;
+  --color-primary: #7967f8;
+  --color-primary-hover: #6654dc;
+  --color-selection: #e9e4ff;
+  --color-text: #182033;
+  --color-text-secondary: #566176;
+  --color-success: #16845c;
+  --color-warning: #a86400;
+  --color-error: #c03543;
+}

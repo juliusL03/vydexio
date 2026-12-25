@@ -6,4 +6,5 @@ import { afterEach } from "vitest";
 afterEach(() => {
   cleanup();
   window.location.hash = "";
+  delete document.documentElement.dataset.theme;
 });

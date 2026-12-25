@@ -9,6 +9,7 @@ export type NavItem = {
 
 /** Sidebar order and labels are measured from `3:282` (y128 → 336, pitch 52). */
 export const primaryNav: readonly NavItem[] = [
+  { to: "/browser", label: "Browser", icon: "link" },
   { to: "/", label: "Overview", icon: "home", end: true },
   { to: "/new-download", label: "New Download", icon: "plus" },
   { to: "/queue", label: "Download Queue", icon: "download" },
@@ -33,6 +34,7 @@ export function isNavItemActive(pathname: string, item: NavItem): boolean {
 
 /** Window header title per route, read verbatim from each screen's `Page title` node. */
 export const routeTitles: Readonly<Record<string, string>> = {
+  "/browser": "Browser",
   "/": "Overview",
   "/new-download": "New Download",
   "/queue": "Download Queue",

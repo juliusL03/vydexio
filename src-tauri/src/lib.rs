@@ -4,6 +4,7 @@
 //! cancellation and engine lifecycle. UI contracts live in
 //! `docs/architecture/INTEGRATION_CONTRACTS.md`.
 
+mod browser;
 mod commands;
 mod db;
 mod engine;
@@ -136,6 +137,15 @@ pub fn run() {
             commands::reorder_playlist_item,
             commands::open_file,
             commands::reveal_in_folder,
+            browser::browser_open,
+            browser::browser_navigate,
+            browser::browser_back,
+            browser::browser_forward,
+            browser::browser_reload,
+            browser::browser_set_bounds,
+            browser::browser_resume,
+            browser::browser_close,
+            browser::browser_get_url,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Vydexio")

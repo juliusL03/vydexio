@@ -1,7 +1,102 @@
 # Changelog
 
 All notable documentation and code changes. Format based on Keep a Changelog.
-No release has shipped yet.
+Releases: `v0.1.0` (2026-12-20), `v0.2.0` (2026-12-25).
+
+## [0.2.0] — 2026-12-25
+
+### Release
+- Tag-driven `.github/workflows/release.yml` builds the unsigned macOS `.dmg` (arm64) and Windows NSIS `.exe`
+  (x64, GitHub Actions) and attaches both to the GitHub pre-release (ADR-011, ADR-012).
+- Version bumped to `0.2.0` across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`,
+  and `src-tauri/tauri.conf.json`.
+- Prettier formatting fixed in `src/routes/media-library/index.tsx` and `src/routes/playlists/index.tsx` so
+  `pnpm format:check` passes in CI.
+
+### Light/dark theme switch (2026-12-25)
+
+#### Added
+- `ThemeProvider` / `useTheme` (`src/providers/ThemeProvider.tsx`, `src/providers/theme-context.ts`) applies the
+  persisted `Settings.theme` (`dark` | `light` | `system`) to `document.documentElement.dataset.theme`. `system`
+  follows `prefers-color-scheme` live; explicit choices persist via `update_settings` with optimistic apply and
+  rollback + toast on failure.
+- Light semantic token overrides in `src/styles/tokens.css` (`:root[data-theme="light"]`) and `color-scheme: light`
+  in `src/styles/global.css`, sourced read-only from Figma frames `3:5331`, `3:9844`, `3:13044`. `Warning`, `Error`
+  and `Thumb` have no light Figma variables and use documented derived values (`#A86400`, `#C03543`, `#DCE2EF`).
+- Tests: `src/providers/ThemeProvider.test.tsx`, `src/routes/settings/theme.test.tsx`.
+
+#### Fixed
+- Header sun button was disabled (`"Light theme (coming soon)"`) and the Settings Theme selector had no visual effect.
+  Both now call the same `setTheme`, update the UI immediately, persist the preference, and stay in sync (including
+  when another Settings field is dirty).
+
+#### Changed
+- `docs/design/DESIGN_TOKENS.md` (light palette + derived values), `docs/PROJECT_STATUS.md`.
+
+#### Verification
+- `pnpm typecheck`, `pnpm lint` (0 errors, 3 pre-existing `PlayerProvider` warnings), `pnpm test` (189/189; shell
+  snapshot updated) pass.
+- Live macOS desktop app: clicking the header sun toggle switched the rendered palette to the Figma light values
+  (sidebar `#ECEEF5`, canvas `#F5F6FA`) and flipped the button to `"Switch to dark theme"`; changing Settings Theme
+  Light → Dark flipped it back and persisted `"dark"`; selecting `System` followed live OS appearance changes
+  (light → `"Switch to dark theme"`, dark → `"Switch to light theme"`) while persisting `"system"`.
+
+### Dedicated Browser page (2026-12-24)
+
+#### Added
+- `/browser` route, first item in the primary sidebar above Overview (`src/routes/browser/`, `src/App.tsx`,
+  `src/components/shell/navigation.ts`): full-height `BrowserPanel` with Back/Forward/Reload/Home, current-URL bar,
+  and Analyze button that hands the URL to `/new-download?url=...` (existing analysis/validation flow).
+- Tauri child-webview commands in `src-tauri/src/browser.rs`: `browser_open`, `browser_navigate`, `browser_back`,
+  `browser_forward`, `browser_reload`, `browser_set_bounds`, `browser_close`, `browser_get_url`, plus
+  `browser://navigated` URL events. Enabled Tauri's `unstable` feature for `Window::add_child` (ADR-016).
+- `src/routes/browser/BrowserPanel.test.tsx` and `src/routes/browser/browser.test.tsx` for URL/Analyze handoff.
+
+#### Fixed
+- **Desktop "Could not open the browser" error:** `src/lib/ipc.ts` wraps every command payload under `{ args }`
+  (the documented single-argument IPC contract), but `src-tauri/src/browser.rs` declared flat parameters on the
+  `browser_*` commands. Tauri rejected every browser command before any webview code ran. All browser commands now
+  take a single typed `args` struct and return `AppError` with user-safe messages plus redacted debug detail;
+  Rust failures are also logged to stderr as `[browser] <step>: <detail>`.
+- Generic "browser action failed" errors: each mount owns a session token so stale StrictMode cleanup cannot close
+  the active child webview; controls are disabled until `browser_open` resolves; each action reports a specific
+  error title plus the Rust error message. Reload now uses native `Webview::reload()`.
+- Failed `browser_open` now calls `browser_close` for the mount's session to remove any partially created webview.
+- **Browser frame overlaying the URL/control buttons on macOS:** WebKit insets the main DOM viewport below the
+  title bar while its native WKWebView frame covers the full content view, so `Webview::bounds().position.y` is `0`
+  and the child webview was placed ~32px too high. `resolve_bounds` now adds the difference between the native
+  main-webview height and `window.innerHeight` (sent as `innerHeight` in browser bounds args), placing the child
+  webview exactly below the toolbar.
+- **Address bar always showed `https://accounts.youtube.com/RotateCookiesPage?...`:** wry's `on_navigation` fires for
+  every frame, including YouTube's background cookie-rotation/auth iframes, and we emitted that request URL as the
+  current page URL. `on_navigation` is now scheme-only; `on_page_load` and `browser_get_url` use `display_url` to filter
+  `accounts.youtube.com` / `accounts.google.com`, and `BrowserPanel` ignores those events and polls `browser_get_url`
+  (~1s) so SPA in-page navigation updates the bar too.
+- **Returning from Analyze reset the browser to YouTube home:** unmounting `/browser` closed the child webview, so
+  navigating back reopened `https://www.youtube.com`. Analyze now hides the native view via zero bounds and remembers
+  the current URL/module mount; `browser_resume` re-shows the existing webview (transferring session-token ownership)
+  without navigation/reload, with `browser_get_url` / last known URL as fallback if the webview is gone.
+- **WebKit navigation-policy backtraces (`WebFramePolicyListenerProxy::ignore`):** the scheme-only `on_navigation`
+  policy blocked YouTube's `about:blank` iframe navigations, causing WebKit to log a 31-frame backtrace on each
+  cancellation. `is_allowed_navigation` now permits `about:blank` alongside `http`/`https` while still blocking
+  `file`, `javascript`, `data`, and custom app schemes; blocked URLs are logged as `[browser] navigation blocked: ...`.
+
+#### Changed
+- Removed the Browser page heading/subtitle so the embedded browser frame gets the full page height.
+- Removed the browser panel from Overview (restores the designed Overview layout); shell nav test/snapshot updated.
+- `docs/DECISIONS.md` (ADR-016 revised), `docs/pages/10-browser/SPEC.md`, `docs/PROJECT_STATUS.md`. Main-app CSP
+  unchanged; child webview gets no Tauri capabilities.
+
+#### Verification
+- `pnpm typecheck`, `pnpm lint` (0 errors), `pnpm test` (184/184, snapshot updated); `cargo fmt`,
+  `cargo clippy --all-targets -- -D warnings`, `cargo test` (53/53, incl. browser args, URL filter and navigation
+  policy tests) pass.
+- macOS alignment verified against the running app's accessibility tree: child webview y matches the viewport top
+  below the toolbar.
+- Live macOS desktop QA: browsing YouTube and a watch URL shows the real main-frame URL; Analyze passes it to
+  `/new-download?url=...`; returning to `/browser` resumes the same page (no home reload); `about:blank` policy fix
+  eliminates the WebKit navigation-policy backtraces.
+- Manual desktop QA pending: scroll/resize sync and Windows child-webview placement.
 
 ## [Unreleased] — Playlists / in-app player (2026-12-23)
 

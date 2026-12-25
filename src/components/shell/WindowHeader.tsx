@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
+import { useTheme } from "@/providers/theme-context";
 import { ActivityIndicator } from "./ActivityIndicator";
 import { IconButton } from "./IconButton";
 import { WindowControls } from "./WindowControls";
@@ -18,6 +19,7 @@ type WindowHeaderProps = {
 export function WindowHeader({ activeDownloads, platform }: WindowHeaderProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { resolved, setTheme, isUpdating } = useTheme();
   const title = routeTitles[pathname] ?? "Vydexio";
 
   return (
@@ -26,7 +28,14 @@ export function WindowHeader({ activeDownloads, platform }: WindowHeaderProps) {
 
       <ActivityIndicator activeDownloads={activeDownloads} className="max-[1200px]:hidden" />
 
-      <IconButton disabled icon="sun" label="Light theme (coming soon)" />
+      <IconButton
+        disabled={isUpdating}
+        icon="sun"
+        label={resolved === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+        onClick={() => {
+          void setTheme(resolved === "dark" ? "light" : "dark");
+        }}
+      />
       <IconButton disabled icon="bell" label="Notifications (none)" />
       <IconButton
         icon="user"

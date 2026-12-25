@@ -23,6 +23,7 @@ describe("AppShell", () => {
         .getAllByRole("link")
         .map((link) => link.getAttribute("aria-label")),
     ).toEqual([
+      "Browser",
       "Overview",
       "New Download",
       "Download Queue",

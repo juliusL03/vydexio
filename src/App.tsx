@@ -5,7 +5,9 @@ import { AppShell } from "@/components/shell/AppShell";
 import { ToastProvider } from "@/components/ui/toast/Toast";
 import { BootstrapProvider } from "@/providers/BootstrapProvider";
 import { PlayerProvider } from "@/providers/PlayerProvider";
+import { ThemeProvider } from "@/providers/ThemeProvider";
 import { AccountLicensePage } from "@/routes/account-license";
+import { BrowserPage } from "@/routes/browser";
 import { ComponentGalleryPage } from "@/routes/dev-components";
 import { DownloadHistoryPage } from "@/routes/download-history";
 import { DownloadQueuePage } from "@/routes/download-queue";
@@ -38,27 +40,30 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <BootstrapProvider>
         <ToastProvider>
-          <PlayerProvider>
-            <HashRouter>
-              <AppShell>
-                <Routes>
-                  <Route path="/" element={<OverviewPage />} />
-                  <Route path="/new-download" element={<NewDownloadPage />} />
-                  <Route path="/queue" element={<DownloadQueuePage />} />
-                  <Route path="/history" element={<DownloadHistoryPage />} />
-                  <Route path="/library" element={<MediaLibraryPage />} />
-                  <Route path="/playlists" element={<PlaylistsPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/account" element={<AccountLicensePage />} />
-                  <Route path="/pricing" element={<FuturePricingPage />} />
-                  {import.meta.env.DEV && (
-                    <Route path="/dev/components" element={<ComponentGalleryPage />} />
-                  )}
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </AppShell>
-            </HashRouter>
-          </PlayerProvider>
+          <ThemeProvider>
+            <PlayerProvider>
+              <HashRouter>
+                <AppShell>
+                  <Routes>
+                    <Route path="/browser" element={<BrowserPage />} />
+                    <Route path="/" element={<OverviewPage />} />
+                    <Route path="/new-download" element={<NewDownloadPage />} />
+                    <Route path="/queue" element={<DownloadQueuePage />} />
+                    <Route path="/history" element={<DownloadHistoryPage />} />
+                    <Route path="/library" element={<MediaLibraryPage />} />
+                    <Route path="/playlists" element={<PlaylistsPage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/account" element={<AccountLicensePage />} />
+                    <Route path="/pricing" element={<FuturePricingPage />} />
+                    {import.meta.env.DEV && (
+                      <Route path="/dev/components" element={<ComponentGalleryPage />} />
+                    )}
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </AppShell>
+              </HashRouter>
+            </PlayerProvider>
+          </ThemeProvider>
         </ToastProvider>
       </BootstrapProvider>
     </QueryClientProvider>
