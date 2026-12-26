@@ -54,6 +54,20 @@ jobs:
       - name: Build DMG
         run: pnpm tauri build --bundles dmg
 
+      # Unsigned/private distribution (ADR-011): ad-hoc sign so the bundle has a
+      # valid code signature, then rebuild the DMG. Users still need to clear the
+      # download quarantine flag on first launch (see release notes).
+      - name: Ad-hoc sign and repackage DMG
+        run: |
+          set -euo pipefail
+          APP="src-tauri/target/release/bundle/macos/Vydexio.app"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          VERSION=$(node -p "require('./package.json').version")
+          DMG="src-tauri/target/release/bundle/dmg/Vydexio_${VERSION}_aarch64.dmg"
+          rm -f src-tauri/target/release/bundle/dmg/*.dmg
+          hdiutil create -volname Vydexio -srcfolder "$APP" -ov -format UDZO "$DMG"
+
       - uses: actions/upload-artifact@v5
         with:
           name: vydexio-macos-dmg
@@ -131,9 +145,22 @@ jobs:
           - macOS: `.dmg` (arm64) — built in GitHub Actions
           - Windows: NSIS `.exe` (x64) — built in GitHub Actions
 
+          ## macOS install (unsigned app)
+          macOS Gatekeeper may show **“Vydexio is damaged and can’t be opened”** for unsigned downloads. This is a quarantine warning, not a corrupted file.
+
+          1. Open the `.dmg` and drag **Vydexio** to **Applications**.
+          2. In Terminal, remove the quarantine flag:
+             ```sh
+             xattr -dr com.apple.quarantine /Applications/Vydexio.app
+             ```
+          3. Open Vydexio normally.
+
+          If macOS still blocks it, open **System Settings → Privacy & Security** and allow Vydexio.
+
+          ## Windows
+          - SmartScreen may warn ("More info" → "Run anyway").
+
           ## Notes
-          - macOS: right-click → Open on first launch if Gatekeeper warns.
-          - Windows: SmartScreen may warn ("More info" → "Run anyway").
           - FFmpeg is not bundled; the app uses a system FFmpeg if available (Homebrew paths are detected on macOS). For audio conversion (mp3/m4a/opus/flac), install FFmpeg.
           - Direct/public URLs only; no DRM/auth/geo/paywall bypass.
           EOF
