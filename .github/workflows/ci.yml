@@ -125,6 +125,19 @@ jobs:
       - name: Build engine
         run: python engine/build/build.py
 
+      # Bundle FFmpeg so audio conversion/remux works out of the box (ADR-009).
+      - name: Bundle FFmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path src-tauri/engine-dist | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
+          Expand-Archive -Path "$env:RUNNER_TEMP\ffmpeg.zip" -DestinationPath "$env:RUNNER_TEMP\ffmpeg" -Force
+          $ffmpeg = Get-ChildItem "$env:RUNNER_TEMP\ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $ffmpeg) { throw "ffmpeg.exe not found in archive" }
+          Copy-Item $ffmpeg.FullName "src-tauri/engine-dist/ffmpeg.exe" -Force
+          & "src-tauri/engine-dist/ffmpeg.exe" -version | Select-Object -First 1
+
       - name: Install
         run: pnpm install --frozen-lockfile
 

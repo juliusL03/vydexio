@@ -6,19 +6,18 @@ This file ships inside the Vydexio bundle at `licenses/THIRD_PARTY_NOTICES.md`.
 
 | Item | Value |
 |---|---|
-| Version verified | 9.1 |
-| Provenance | Homebrew build on macOS (`/opt/homebrew/bin/ffmpeg`) |
-| License | GPL-3.0-or-later build |
-| Build flags observed | `--enable-gpl --enable-libopus --enable-libmp3lame --enable-libx264 --enable-libx265` |
-| Encoders used by Vydexio | Native AAC (M4A), `libmp3lame` (MP3), `libopus` (Opus), native FLAC |
-| Encoders deliberately unused | `libx264`, `libx265`, and other GPL-only video encoders |
-| Binary bundled | No. The engine resolves `VYDEXIO_FFMPEG` first, then `ffmpeg` on `PATH`. |
+| Versions (release builds) | Windows: BtbN FFmpeg-Builds `ffmpeg-master-latest-win64-gpl` (GPL). macOS: evermeet.cx FFmpeg release build (arm64). |
+| Provenance | Downloaded during CI release packaging and staged as `engine/ffmpeg(.exe)` inside the app bundle. |
+| License | GPL-3.0-or-later (private builds; see ADR-009/ADR-011). |
+| Encoders required by Vydexio | Native AAC (M4A), `libmp3lame` (MP3), `libopus` (Opus), native FLAC |
+| Encoders deliberately unused | GPL-only video encoders are not used by the conversion matrix |
+| Binary bundled | Yes, in packaged release builds. The engine resolves `VYDEXIO_FFMPEG` first, then bundled `engine/ffmpeg(.exe)`, then `ffmpeg` on `PATH`. |
 
-Vydexio is currently built and used as a private, unsigned build. ADR-009 allows this GPL build for local
+Vydexio is currently built and used as a private, unsigned build. ADR-009 allows a GPL FFmpeg build for local
 development and private builds because no distribution obligation attaches. **Before any public distribution,
-ADR-009 must be superseded:** pin and bundle an LGPL FFmpeg build per target, ship its full license text, and
-record build provenance. The conversion matrix above is already LGPL-compatible, so that change is a build
-change rather than a rewrite.
+ADR-009 must be superseded:** pin and bundle an LGPL-compatible FFmpeg build per target, ship its full license
+text, and record exact build provenance. The conversion matrix above is already LGPL-compatible, so that change
+is a build change rather than a rewrite.
 
 FFmpeg is copyright the FFmpeg developers. License details: <https://ffmpeg.org/legal.html>.
 

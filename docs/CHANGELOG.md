@@ -1,7 +1,19 @@
 # Changelog
 
 All notable documentation and code changes. Format based on Keep a Changelog.
-Releases: `v0.1.0` (2026-12-20), `v0.2.0` (2026-12-25), `v0.2.1` (2026-12-26).
+Releases: `v0.1.0` (2026-12-20), `v0.2.0` (2026-12-25), `v0.2.1` (2026-12-26), `v0.2.2` (2026-12-26).
+
+## [0.2.2] — 2026-12-26
+
+### Fixed
+- **Analyze no longer hangs forever on DNS resolution (Windows/network cases).** `url_policy::assert_public_resolution`
+  now bounds DNS lookup with a 5s timeout and falls back to allowing the probe when resolution times out/fails, so
+  yt-dlp reports the real network error instead of the UI staying stuck on “Analyzing…”.
+
+### Changed
+- **FFmpeg is bundled in release builds** (Windows + macOS) so audio conversion/remux works without a separate install.
+  CI downloads FFmpeg and stages it into `src-tauri/engine-dist/` (packaged as `engine/ffmpeg(.exe)`), which the engine
+  already discovers before PATH. Third-party notices and release notes updated.
 
 ## [0.2.1] — 2026-12-26
 

@@ -6,6 +6,7 @@
 //! engine from being pointed at the user's own machine or LAN.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
+use std::time::Duration;
 
 use percent_encoding::percent_decode_str;
 use url::{Host, Url};
@@ -84,8 +85,9 @@ fn is_blocked_domain(domain: &str) -> bool {
 /// Resolves the host before any network work and rejects private answers.
 ///
 /// DNS rebinding is a real SSRF bypass: a public name can resolve to
-/// `127.0.0.1` or a LAN address. A resolver failure is *not* a block — yt-dlp
-/// will report an honest network error instead of a misleading policy refusal.
+/// `127.0.0.1` or a LAN address. A resolver failure or timeout is *not* a
+/// block — yt-dlp will report an honest network error instead of a misleading
+/// policy refusal, and analysis must never hang forever on DNS.
 pub fn assert_public_resolution(url: &Url) -> Result<(), AppError> {
     if let Some(Host::Ipv4(address)) = url.host() {
         return if is_private_v4(address) {
@@ -106,8 +108,18 @@ pub fn assert_public_resolution(url: &Url) -> Result<(), AppError> {
         return Ok(());
     };
     let port = url.port_or_known_default().unwrap_or(443);
-    let Ok(addresses) = (host, port).to_socket_addrs() else {
-        return Ok(());
+    let host = host.to_string();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let result = (host.as_str(), port)
+            .to_socket_addrs()
+            .map(|addresses| addresses.collect::<Vec<_>>());
+        let _ = tx.send(result);
+    });
+
+    let addresses = match rx.recv_timeout(Duration::from_secs(5)) {
+        Ok(Ok(addresses)) => addresses,
+        _ => return Ok(()),
     };
     for address in addresses {
         if is_private_ip(address.ip()) {

@@ -48,6 +48,17 @@ jobs:
       - name: Build engine
         run: python engine/build/build.py
 
+      # Bundle FFmpeg so audio conversion/remux works out of the box (ADR-009,
+      # private build). Placed in engine-dist so it ships as engine/ffmpeg.
+      - name: Bundle FFmpeg
+        run: |
+          set -euo pipefail
+          mkdir -p src-tauri/engine-dist
+          curl -fsSL "https://evermeet.cx/ffmpeg/getrelease/zip" -o /tmp/ffmpeg.zip
+          unzip -o /tmp/ffmpeg.zip -d /tmp/ffmpeg
+          install -m 755 /tmp/ffmpeg/ffmpeg src-tauri/engine-dist/ffmpeg
+          src-tauri/engine-dist/ffmpeg -version | head -n 1
+
       - name: Install
         run: pnpm install --frozen-lockfile
 
@@ -113,6 +124,20 @@ jobs:
       - name: Build engine
         run: python engine/build/build.py
 
+      # Bundle FFmpeg so audio conversion/remux works out of the box (ADR-009,
+      # private build). Placed in engine-dist so it ships as engine/ffmpeg.exe.
+      - name: Bundle FFmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path src-tauri/engine-dist | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
+          Expand-Archive -Path "$env:RUNNER_TEMP\ffmpeg.zip" -DestinationPath "$env:RUNNER_TEMP\ffmpeg" -Force
+          $ffmpeg = Get-ChildItem "$env:RUNNER_TEMP\ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $ffmpeg) { throw "ffmpeg.exe not found in archive" }
+          Copy-Item $ffmpeg.FullName "src-tauri/engine-dist/ffmpeg.exe" -Force
+          & "src-tauri/engine-dist/ffmpeg.exe" -version | Select-Object -First 1
+
       - name: Install
         run: pnpm install --frozen-lockfile
 
@@ -166,7 +191,7 @@ jobs:
           - SmartScreen may warn ("More info" → "Run anyway").
 
           ## Notes
-          - FFmpeg is not bundled; the app uses a system FFmpeg if available (Homebrew paths are detected on macOS). For audio conversion (mp3/m4a/opus/flac), install FFmpeg.
+          - FFmpeg is bundled in this release for audio conversion/remux (mp3/m4a/opus/flac). The app falls back to a system FFmpeg if needed.
           - Direct/public URLs only; no DRM/auth/geo/paywall bypass.
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
