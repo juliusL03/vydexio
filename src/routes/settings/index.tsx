@@ -386,6 +386,18 @@ export function SettingsPage() {
                 appInfoQuery.data ? `${appInfoQuery.data.os} (${appInfoQuery.data.arch})` : "—"
               }
             />
+            <InfoRow label="Developer" value="Julius Legaspi" />
+            <div className="flex items-center justify-between gap-4 border-b border-border py-2 last:border-b-0">
+              <span className="text-text-secondary">GitHub</span>
+              <a
+                className="text-accent hover:underline"
+                href="https://github.com/juliusL03"
+                rel="noreferrer"
+                target="_blank"
+              >
+                github.com/juliusL03
+              </a>
+            </div>
             <InfoRow
               label="Storage used by library"
               value={formatBytes(storageQuery.data?.libraryBytes ?? 0)}

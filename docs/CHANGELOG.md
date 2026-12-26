@@ -1,7 +1,17 @@
 # Changelog
 
 All notable documentation and code changes. Format based on Keep a Changelog.
-Releases: `v0.1.0` (2026-12-20), `v0.2.0` (2026-12-25).
+Releases: `v0.1.0` (2026-12-20), `v0.2.0` (2026-12-25), `v0.2.1` (2026-12-26).
+
+## [0.2.1] — 2026-12-26
+
+### Changed
+- Settings → About & legal now shows the developer (Julius Legaspi) and GitHub link (`https://github.com/juliusL03`).
+- README includes personal macOS install instructions (drag to Applications + Gatekeeper/quarantine workaround).
+
+### Release
+- Tag-driven `.github/workflows/release.yml` builds unsigned macOS `.dmg` (arm64) and Windows NSIS `.exe`
+  (x64, GitHub Actions) and attaches both to the GitHub pre-release (ADR-011, ADR-012).
 
 ## [0.2.0] — 2026-12-25
 
