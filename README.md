@@ -72,6 +72,24 @@ Unsigned, private builds ([ADR-011](docs/DECISIONS.md)):
 - **Windows:** built on GitHub Actions `windows-latest` ([ADR-012](docs/DECISIONS.md)) — Tauri cannot
   cross-compile from macOS. CI builds the sidecar before the NSIS installer.
 
+### Personal install (macOS)
+
+Download `Vydexio_<version>_aarch64.dmg` from
+[GitHub Releases](https://github.com/juliusL03/vydexio/releases), open it, and drag **Vydexio** to **Applications**
+(the DMG includes an Applications shortcut).
+
+Because these builds are unsigned and not notarized for personal use ([ADR-011](docs/DECISIONS.md)), macOS
+Gatekeeper may show **“Vydexio Not opened — Apple could not verify ‘Vydexio’ is free of malware…”** or
+**“Vydexio is damaged and can’t be opened”**. This is a quarantine warning, not a corrupted download. Clear it once
+after copying the app to Applications:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Vydexio.app
+```
+
+Then open Vydexio normally. Alternatively, go to **System Settings → Privacy & Security** and click **Open Anyway**
+next to the blocked Vydexio message. On Windows, SmartScreen may warn — choose **More info → Run anyway**.
+
 ## Ground rules
 
 Authorized, directly downloadable media only. No DRM bypass, no authentication bypass, no geo-restriction
