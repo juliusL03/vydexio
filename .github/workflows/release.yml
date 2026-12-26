@@ -51,19 +51,20 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Build DMG
-        run: pnpm tauri build --bundles dmg
+      - name: Build app bundle
+        run: pnpm tauri build --bundles app
 
       # Unsigned/private distribution (ADR-011): ad-hoc sign so the bundle has a
-      # valid code signature, then rebuild the DMG. Users still need to clear the
+      # valid code signature, then package a DMG. Users still need to clear the
       # download quarantine flag on first launch (see release notes).
-      - name: Ad-hoc sign and repackage DMG
+      - name: Ad-hoc sign and package DMG
         run: |
           set -euo pipefail
           APP="src-tauri/target/release/bundle/macos/Vydexio.app"
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
           VERSION=$(node -p "require('./package.json').version")
+          mkdir -p src-tauri/target/release/bundle/dmg
           DMG="src-tauri/target/release/bundle/dmg/Vydexio_${VERSION}_aarch64.dmg"
           rm -f src-tauri/target/release/bundle/dmg/*.dmg
           hdiutil create -volname Vydexio -srcfolder "$APP" -ov -format UDZO "$DMG"
