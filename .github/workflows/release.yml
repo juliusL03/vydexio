@@ -54,9 +54,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p src-tauri/engine-dist
-          curl -fsSL "https://evermeet.cx/ffmpeg/getrelease/zip" -o /tmp/ffmpeg.zip
+          curl -fsSL "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip" -o /tmp/ffmpeg.zip
           unzip -o /tmp/ffmpeg.zip -d /tmp/ffmpeg
-          install -m 755 /tmp/ffmpeg/ffmpeg src-tauri/engine-dist/ffmpeg
+          FFMPEG_BIN="$(find /tmp/ffmpeg -type f -name ffmpeg | head -n 1)"
+          if [ -z "$FFMPEG_BIN" ]; then echo "ffmpeg binary not found"; exit 1; fi
+          install -m 755 "$FFMPEG_BIN" src-tauri/engine-dist/ffmpeg
           src-tauri/engine-dist/ffmpeg -version | head -n 1
 
       - name: Install
