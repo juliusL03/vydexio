@@ -67,7 +67,11 @@ jobs:
           mkdir -p src-tauri/target/release/bundle/dmg
           DMG="src-tauri/target/release/bundle/dmg/Vydexio_${VERSION}_aarch64.dmg"
           rm -f src-tauri/target/release/bundle/dmg/*.dmg
-          hdiutil create -volname Vydexio -srcfolder "$APP" -ov -format UDZO "$DMG"
+          STAGE=$(mktemp -d)
+          cp -R "$APP" "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname Vydexio -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+          rm -rf "$STAGE"
 
       - uses: actions/upload-artifact@v5
         with:
